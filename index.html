@@ -114,6 +114,7 @@ textarea{min-height:90px;width:100%}
 .tgw{background:light-dark(#e7eef3,#0f1b22);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:10px}
 .tgm{background:var(--bg);border-radius:10px;padding:10px 12px;max-width:520px;font-size:13px;white-space:pre-wrap;box-shadow:0 1px 1px #0002}
 .tgm.fail{border:1px solid var(--red)}
+.kb{display:grid;grid-template-columns:1fr 1fr;gap:4px;max-width:520px;margin-top:4px}.kb button{border:0;border-radius:8px;min-height:42px;background:light-dark(#d4e3ec,#1d3442);font-weight:600}.kb button:disabled{opacity:.5;cursor:not-allowed}.kb.done{grid-template-columns:1fr;text-align:center;font-size:12px;color:var(--mut);padding:6px;background:light-dark(#dde8ee,#16262f);border-radius:8px}
 .tgm .m{font-size:11px;color:var(--mut);margin-top:6px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .bars div{display:grid;grid-template-columns:130px minmax(0,1fr) 40px;gap:10px;align-items:center;padding:4px 0;font-size:14px}
 .bars i{display:block;height:14px;background:var(--teal);border-radius:3px}
@@ -133,7 +134,7 @@ textarea{min-height:90px;width:100%}
 
 <script>
 {
-const LS='spportal.v3',H=3600e3;
+const LS='spportal.v4',H=3600e3;
 const ST=['Draft','Submitted','In Review','Need Info','Completed','Rejected','Cancelled'];
 const CLOSED=['Completed','Rejected','Cancelled'];
 const cls=s=>s.replace(' ','');
@@ -179,7 +180,7 @@ function tgText(r,ev,from,to,by,note,t){
  if(ev!=='new'&&ev!=='sla')s+=`By: ${by}\n`;
  if(note)s+=`Note: ${note}\n`;
  return s+`Time: ${fmt(t)} (GMT+7)\nView: https://<portal>/requests/${r.code}`}
-function tgSend(ev,r,text,t){for(const g of['ops','audit']){if(!S.set.ev[ev][g])continue;const ok=!S.set.down;S.tg.unshift({id:uid(),t,ev,g,text,ok,tries:ok?1:3,code:r.code});if(!ok)log('Telegram send failed (3 retries)',r.code,`Group ${g}`,t)}}
+function tgSend(ev,r,text,t){for(const g of['ops','audit']){if(!S.set.ev[ev][g])continue;const ok=!S.set.down;S.tg.unshift({id:uid(),t,ev,g,text,ok,tries:ok?1:3,code:r.code,rid:r.id,btn:g==='ops'&&['new','resubmit'].includes(ev)});if(!ok)log('Telegram send failed (3 retries)',r.code,`Group ${g}`,t)}}
 
 function trans(r,to,note,t,extra){t=t||Date.now();const from=r.status;
  let ev=to==='Submitted'?(from==='Need Info'?'resubmit':'new'):to==='In Review'?'claim':to==='Need Info'?'needinfo':to.toLowerCase();
@@ -194,7 +195,7 @@ function trans(r,to,note,t,extra){t=t||Date.now();const from=r.status;
 
 function seed(){
  const now=Date.now();
- S={ver:3,users:[
+ S={ver:4,users:[
  {id:'s1',name:'Nguyen Van An',email:'an.nguyen@company.com',role:'sales',active:true,ip:'10.1.2.21'},
  {id:'s2',name:'Tran Thi Bich',email:'bich.tran@company.com',role:'sales',active:true,ip:'10.1.2.34'},
  {id:'s3',name:'Hoang Gia Bao',email:'bao.hoang@company.com',role:'sales',active:false,ip:'10.1.2.40'},
@@ -207,7 +208,7 @@ function seed(){
  servers:['MT5-Live01','MT5-Live02','MT5-Live03'],bds:['Tran Quoc Hung','Nguyen Minh Chau','Karim Nasser','Maria Santos'],
  reasons:['Sales info does not match staff list','BD has not confirmed','Capital amount not approved','Duplicate fund account','Other'],
  check:[{t:'Sales name and email match the staff list',r:true},{t:'Sales belongs to the selected BD',r:true},{t:'BD confirmed the request',r:true},{t:'Capital amount approved',r:true},{t:'No duplicate open request for this Sales',r:true},{t:'Funds transferred / balance checked',r:false}]},
- set:{sla:4,email:true,down:false,token:'123456:SAMPLE-BOT-TOKEN',chatOps:'-1001111111111',chatAudit:'-1002222222222',ev:Object.fromEntries(Object.keys(EV).map(k=>[k,{ops:true,audit:k!=='sla'}]))},
+ set:{sla:4,email:true,down:false,tgAct:true,token:'123456:SAMPLE-BOT-TOKEN',chatOps:'-1001111111111',chatAudit:'-1002222222222',ev:Object.fromEntries(Object.keys(EV).map(k=>[k,{ops:true,audit:k!=='sla'}]))},
  req:[],hist:[],cmts:[],checks:{},audit:[],tg:[],notifs:[]};
  const base={note:'',files:[]};
  const mk=(sid,h,d)=>{const t=now-h*H;const u=user(sid);const r={id:uid(),code:nextCode(t),salesId:sid,status:'Draft',assignee:null,createdAt:t,updatedAt:t,needFields:[],needNote:'',salesName:u.name,salesEmail:u.email,...base,...d};S.req.push(r);me=u;log('Create request',r.code,'Draft',t);return r};
@@ -238,7 +239,7 @@ function seed(){
  S.audit.sort((a,b)=>b.t-a.t);S.tg.sort((a,b)=>b.t-a.t);S.notifs.sort((a,b)=>b.t-a.t);me=null;S.me=null}
 
 function save(){try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
-function load(){try{const v=JSON.parse(localStorage.getItem(LS));return v&&v.ver===3?v:null}catch(e){return null}}
+function load(){try{const v=JSON.parse(localStorage.getItem(LS));return v&&v.ver===4?v:null}catch(e){return null}}
 
 function toast(m){const t=document.getElementById('toast');t.textContent=m;t.style.display='block';clearTimeout(t._t);t._t=setTimeout(()=>t.style.display='none',3200)}
 let mcb=null;
@@ -349,7 +350,7 @@ function vDetail(){
  return `<div class="row" style="justify-content:space-between"><div><h2>${r.code}</h2><p class="sub">${badge(r.status)} · ${esc(r.type)} · by ${esc(user(r.salesId).name)} · Ops owner: ${esc(r.assignee?user(r.assignee).name:'none')}</p></div><div class="row">${act.join('')}</div></div>
  ${ni&&me.role==='sales'?`<div class="box r"><h3>Ops needs more information</h3><p style="margin:0 0 6px">${esc(r.needNote)}</p><span class="note">Fields: ${r.needFields.map(k=>FL[k]).join(', ')}</span></div>`:''}
  ${r.result?`<div class="box g"><h3>Done</h3><div class="kv" style="margin:0"><div><span>Fund account (MT5 login)</span>${esc(r.result.login)}</div><div><span>Server</span>${esc(r.result.server)}</div><div><span>Amount funded (USD)</span>${usd(r.result.amt)}</div><div><span>Created on</span>${esc(r.result.date)}</div></div><p style="margin:8px 0 0">${esc(r.result.note)}</p></div>`:''}
- ${r.reject?`<div class="box r"><h3>Rejected: ${esc(r.reject.reason)}</h3>${esc(r.reject.note)}</div>`:''}
+ ${r.reject?`<div class="box r"><h3>Rejected: ${esc(r.reject.reason)}${r.reject.via?' <span class="note">(via Telegram)</span>':''}</h3>${esc(r.reject.note)}</div>`:''}
  ${r.cancelReason?`<div class="box"><h3>Cancelled by Sales</h3>${esc(r.cancelReason)}</div>`:''}
  ${r.dupReason?`<div class="box"><span class="tag">Duplicate request warning acknowledged</span><br>${esc(r.dupReason)}</div>`:''}
  <div class="det"><div>
@@ -385,10 +386,11 @@ function vReports(){
  <button class="btn" data-a="exportReq">Export request list (XLSX/CSV)</button>`}
 
 function vTg(){
- const l=S.tg.filter(m=>m.g===tgTab),ad=me.role==='admin';
- return `<h2>Telegram ${ad?'log':'feed'}</h2><p class="sub">What the bot posts to each group. Messages carry only code, Sales name, BD, capital, type, status and link — never email, phone or files.${S.set.down?' <b class="tag">Telegram outage simulation is ON.</b>':''}</p>
+ const l=S.tg.filter(m=>m.g===tgTab),ad=me.role==='admin',seen=new Set();
+ const kb=m=>{if(!m.btn||!m.ok||!S.set.tgAct||seen.has(m.rid))return'';seen.add(m.rid);const r=S.req.find(x=>x.id===m.rid);if(!r)return'';if(r.status!=='Submitted'||(r.assignee&&r.assignee!==me.id))return `<div class="kb done">Handled · ${r.status}${r.assignee?' · '+esc(user(r.assignee).name):''}</div>`;const c=me.role==='ops'?'':'disabled title="Only Ops with a linked Telegram account"';return `<div class="kb"><button data-a="tgaccept" data-v="${r.id}" ${c}>✅ Accept</button><button data-a="tgreject" data-v="${r.id}" ${c}>❌ Reject</button></div>`};
+ return `<h2>Telegram ${ad?'log':'feed'}</h2><p class="sub">What the bot posts to each group. In the Ops group, new and resubmitted requests come with Accept / Reject buttons; the result is written back to the portal. Messages carry only code, Sales name, BD, capital, type, status and link — never email, phone or files.${S.set.down?' <b class="tag">Telegram outage simulation is ON.</b>':''}</p>
  <div class="tabs">${[['ops','Ops group'],['audit','Audit group']].map(([k,l])=>`<button class="${tgTab===k?'on':''}" data-a="tgtab" data-v="${k}">${l} (${S.tg.filter(m=>m.g===k).length})</button>`).join('')}</div>
- <div class="tgw">${l.slice(0,80).map(m=>`<div class="tgm ${m.ok?'':'fail'}">${esc(m.text)}<div class="m">${fmt(m.t)} · ${m.ok?'✓ delivered':`<b class="tag">Failed after ${m.tries} tries</b>`}${!m.ok&&ad?`<button class="btn" data-a="retry" data-v="${m.id}">Resend</button>`:''}</div></div>`).join('')||'<div class="empty">No messages.</div>'}</div>`}
+ <div class="tgw">${l.slice(0,80).map(m=>`<div><div class="tgm ${m.ok?'':'fail'}">${esc(m.text)}<div class="m">${fmt(m.t)} · ${m.ok?'✓ delivered':`<b class="tag">Failed after ${m.tries} tries</b>`}${!m.ok&&ad?`<button class="btn" data-a="retry" data-v="${m.id}">Resend</button>`:''}</div></div>${kb(m)}</div>`).join('')||'<div class="empty">No messages.</div>'}</div>`}
 
 function vUsers(){const R={sales:'Sales',ops:'Ops',audit:'Audit',admin:'Admin'};
  return `<h2>Users</h2><p class="sub">Accounts are created by Admin only. Deactivating keeps the user's past requests.</p><div class="row" style="margin-bottom:12px"><button class="btn p" data-a="adduser">Add user</button></div>
@@ -406,6 +408,7 @@ function vSettings(){const s=S.set;
  <form id="sf"><div class="form"><div class="f"><label for="stoken">Bot token</label><input id="stoken" type="password" value="${esc(s.token)}" autocomplete="off"></div><div class="f"><label for="ssla">SLA (hours before unclaimed alert)</label><input id="ssla" type="number" min="1" value="${s.sla}"></div><div class="f"><label for="sops">Ops group chat_id</label><input id="sops" value="${esc(s.chatOps)}"></div><div class="f"><label for="saud">Audit group chat_id</label><input id="saud" value="${esc(s.chatAudit)}"></div></div>
  <div class="box"><h3>Events</h3><div class="scroll"><table><thead><tr><th>Event</th><th>Ops group</th><th>Audit group</th></tr></thead><tbody>${Object.entries(EV).map(([k,l])=>`<tr><td>${l}</td><td><input type="checkbox" name="ev_${k}_ops" ${s.ev[k].ops?'checked':''} aria-label="${l} to Ops" style="width:20px;min-height:20px"></td><td><input type="checkbox" name="ev_${k}_audit" ${s.ev[k].audit?'checked':''} aria-label="${l} to Audit" style="width:20px;min-height:20px"></td></tr>`).join('')}</tbody></table></div></div>
  <label class="row" style="min-height:44px"><input type="checkbox" id="semail" ${s.email?'checked':''} style="width:20px;min-height:20px"> Email Sales on Need Info, Completed, Rejected</label>
+ <label class="row" style="min-height:44px"><input type="checkbox" id="stgact" ${s.tgAct?'checked':''} style="width:20px;min-height:20px"> Ops can Accept / Reject new requests from Telegram buttons</label>
  <label class="row" style="min-height:44px"><input type="checkbox" id="sdown" ${s.down?'checked':''} style="width:20px;min-height:20px"> Simulate Telegram outage (portal keeps working; failures go to the log)</label>
  <div class="row" style="margin-top:12px"><button class="btn p">Save settings</button></div></form>`}
 
@@ -457,6 +460,11 @@ const A={
   const res={login:l,server:ms.value,amt:mp.value.trim(),date:md.value,note:mno.value.trim()};trans(r,'Completed',`MT5 ${l} on ${res.server}`,0,{result:res});render()})},
  reject(){const r=S.req.find(x=>x.id===sel);modal('Reject '+r.code,`<div class="f"><label for="mrr">Reason *</label><select id="mrr">${opt(S.lk.reasons,'','Select…')}</select></div><div class="f"><label for="mrn">Note *</label><textarea id="mrn" required></textarea></div>`,'Reject',()=>{const a=mrr.value,n=mrn.value.trim();if(!a||!n){toast('Reason and note are required');return false}trans(r,'Rejected',`${a} · ${n}`,0,{reject:{reason:a,note:n}});render()},true)},
  reassign(){const r=S.req.find(x=>x.id===sel);modal('Reassign '+r.code,`<div class="f"><label for="mo">New Ops owner</label><select id="mo">${opt(S.users.filter(u=>u.role==='ops'&&u.active&&u.id!==r.assignee).map(u=>[u.id,u.name]))}</select></div>`,'Reassign',()=>{const o=r.assignee;r.assignee=mo.value;r.updatedAt=Date.now();log('Reassign',r.code,`${user(o).name} → ${user(r.assignee).name}`);notify(r.assignee,`${r.code} reassigned to you`,r.id);render();toast('Reassigned')})},
+ tgaccept(rid){const r=S.req.find(x=>x.id===rid);if(r.status!=='Submitted'){toast('Already handled');render();return}if(r.assignee&&r.assignee!==me.id){toast(`Already claimed by ${user(r.assignee).name}`);return}
+  log('Telegram action',r.code,'Accept tapped in Ops group');trans(r,'In Review','Accepted via Telegram',0,{assignee:me.id,resubmitted:false});render();toast(`${r.code} accepted · finish the checklist on the portal`)},
+ tgreject(rid){const r=S.req.find(x=>x.id===rid);modal('Bot: reject '+r.code,`<p class="note">The bot asks for a reason and a note, then writes Rejected back to the portal. Sales sees it on the request.</p><div class="f"><label for="mrr">Reason *</label><select id="mrr">${opt(S.lk.reasons,'','Select…')}</select></div><div class="f"><label for="mrn">Note *</label><textarea id="mrn" required></textarea></div>`,'Reject',()=>{const a=mrr.value,n=mrn.value.trim();if(!a||!n){toast('Reason and note are required');return false}
+  if(r.status!=='Submitted'||(r.assignee&&r.assignee!==me.id)){toast('Already handled by someone else');render();return}
+  log('Telegram action',r.code,'Reject tapped in Ops group');trans(r,'Rejected',`${a} · ${n} (via Telegram)`,0,{assignee:me.id,reject:{reason:a,note:n,via:'Telegram'}});render();toast(`${r.code} rejected · result shown on the portal`)},true)},
  readall(){S.notifs.forEach(n=>n.to===me.id&&(n.read=true));render()},
  opennote(id){const n=S.notifs.find(x=>x.id===id);n.read=true;A.open(n.rid)},
  retry(id){const m=S.tg.find(x=>x.id===id);if(S.set.down){m.tries+=3;toast('Still failing — Telegram unreachable');}else{m.ok=true;m.tries++;toast('Resent')}log('Telegram resend',m.code,m.ok?'Delivered':'Failed');render()},
@@ -491,14 +499,14 @@ document.addEventListener('submit',e=>{e.preventDefault();const f=e.target;
  if(f.id==='cf'){const v=ctext.value.trim();if(!v)return;const r=S.req.find(x=>x.id===sel);S.cmts.push({id:uid(),rid:r.id,by:me.id,text:v,t:Date.now()});log('Comment',r.code,v.slice(0,80));const to=me.id===r.salesId?r.assignee:r.salesId;if(to)notify(to,`New comment on ${r.code} from ${me.name}`,r.id);render();return}
  if(f.dataset.lk){const k=f.dataset.lk,v=f.v.value.trim();if(v&&!S.lk[k].includes(v)){S.lk[k].push(v);log('Lookup added','',`${k}: ${v}`)}render();return}
  if(f.id==='ckf'){const v=f.v.value.trim();if(v){S.lk.check.push({t:v,r:true});log('Checklist config','',`Added: ${v}`)}render();return}
- if(f.id==='sf'){const s=S.set;s.token=stoken.value;s.sla=Math.max(1,+ssla.value||4);s.chatOps=sops.value;s.chatAudit=saud.value;s.email=semail.checked;s.down=sdown.checked;for(const k in EV)for(const g of['ops','audit'])s.ev[k][g]=f.elements[`ev_${k}_${g}`].checked;log('Settings changed','','Telegram / SLA / email');render();toast('Settings saved')}});
+ if(f.id==='sf'){const s=S.set;s.token=stoken.value;s.sla=Math.max(1,+ssla.value||4);s.chatOps=sops.value;s.chatAudit=saud.value;s.email=semail.checked;s.down=sdown.checked;s.tgAct=stgact.checked;for(const k in EV)for(const g of['ops','audit'])s.ev[k][g]=f.elements[`ev_${k}_${g}`].checked;log('Settings changed','','Telegram / SLA / email');render();toast('Settings saved')}});
 document.addEventListener('keydown',e=>{lastAct=Date.now();if(e.key==='Escape')mclose();if(e.key==='Enter'&&e.target.matches('tr.click'))A.open(e.target.dataset.v)});
 document.addEventListener('dragover',e=>{const d=e.target.closest&&e.target.closest('#drop');if(d){e.preventDefault();d.classList.add('on')}});
 document.addEventListener('dragleave',e=>{const d=e.target.closest&&e.target.closest('#drop');if(d)d.classList.remove('on')});
 document.addEventListener('drop',e=>{const d=e.target.closest&&e.target.closest('#drop');if(d){e.preventDefault();addFiles(e.dataTransfer.files)}});
 setInterval(()=>{if(me&&Date.now()-lastAct>30*60e3){A.logout();toast('Signed out after 30 minutes of inactivity')}},60e3);
 
-const start=d=>{S=(d&&d.S&&d.S.ver===3)?d.S:(load()||(seed(),S));if(d&&d.view){view=d.view;sel=d.sel}me=S.me?user(S.me):null;if(me&&!view)view=NAV[me.role][0][0];render()};
+const start=d=>{S=(d&&d.S&&d.S.ver===4)?d.S:(load()||(seed(),S));if(d&&d.view){view=d.view;sel=d.sel}me=S.me?user(S.me):null;if(me&&!view)view=NAV[me.role][0][0];render()};
 window.claude?.hot?.snapshot?.(()=>({S,view,sel}));
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
 }
