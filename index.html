@@ -134,7 +134,7 @@ textarea{min-height:90px;width:100%}
 
 <script>
 {
-const LS='spportal.v5',H=3600e3,BIG=20000;
+const LS='spportal.v6',H=3600e3,BIG=20000;
 const ST=['Draft','Submitted','In Review','Need Info','Completed','Rejected','Cancelled'];
 const CLOSED=['Completed','Rejected','Cancelled'];
 const cls=s=>s.replace(' ','');
@@ -148,7 +148,7 @@ const FIELDS=[
 {k:'type',l:'Request type',t:'sel',o:'types',r:1},
 {k:'salesName',l:'Sales name',t:'text',r:1},
 {k:'salesEmail',l:'Sales email',t:'email',r:1},
-{k:'bd',l:'BD in charge',t:'sel',o:'bds',r:1},
+{k:'bd',l:'CM',t:'sel',o:'bds',r:1},
 {k:'capital',l:'Capital (USD)',t:'dec',r:1},
 {k:'country',l:'Country',t:'sel',o:'countries',r:1},
 {k:'files',l:'Attachments',t:'file'},
@@ -176,7 +176,7 @@ function notify(uidTo,text,rid,t){S.notifs.unshift({id:uid(),to:uidTo,text,rid,t
 function nextCode(t){const d=ymd(t).replace(/-/g,''),p=`SP-${d}-`;const n=S.req.filter(r=>r.code.startsWith(p)).length+1;return p+String(n).padStart(4,'0')}
 
 function tgText(r,ev,from,to,by,note,t){
- let s=`[SP REQUEST] ${r.code} — ${EVT[ev]}\nSales: ${r.salesName||user(r.salesId).name}\nBD: ${r.bd} | Capital: ${usd(r.capital)} USD | Type: ${r.type}\n`;
+ let s=`[SP REQUEST] ${r.code} — ${EVT[ev]}\nSales: ${r.salesName||user(r.salesId).name}\nCM: ${r.bd} | Capital: ${usd(r.capital)} USD | Type: ${r.type}\n`;
  s+=from&&from!==to?`Status: ${from} → ${to}\n`:`Status: ${to}\n`;
  if(ev!=='new'&&ev!=='sla')s+=`By: ${by}\n`;
  if(note)s+=`Note: ${note}\n`;
@@ -196,7 +196,7 @@ function trans(r,to,note,t,extra){t=t||Date.now();const from=r.status;
 
 function seed(){
  const now=Date.now();
- S={ver:5,users:[
+ S={ver:6,users:[
  {id:'s1',name:'Nguyen Van An',email:'an.nguyen@company.com',role:'sales',active:true,ip:'10.1.2.21'},
  {id:'s2',name:'Tran Thi Bich',email:'bich.tran@company.com',role:'sales',active:true,ip:'10.1.2.34'},
  {id:'s3',name:'Hoang Gia Bao',email:'bao.hoang@company.com',role:'sales',active:false,ip:'10.1.2.40'},
@@ -207,8 +207,8 @@ function seed(){
  lk:{types:['Add fund account','Top up fund account','Other'],docTypes:[],
  countries:['Vietnam','United Arab Emirates','Egypt','Philippines','Indonesia','Turkey','Canada','Brazil','Mexico','Other'],
  servers:['MT5-Live01','MT5-Live02','MT5-Live03'],bds:['Tran Quoc Hung','Nguyen Minh Chau','Karim Nasser','Maria Santos'],
- reasons:['Sales info does not match staff list','BD has not confirmed','Capital amount not approved','Duplicate fund account','Other'],
- check:[{t:'Sales name and email match the staff list',r:true},{t:'Sales belongs to the selected BD',r:true},{t:'BD confirmed the request',r:true},{t:'Capital amount approved',r:true},{t:'No duplicate open request for this Sales',r:true},{t:'Funds transferred / balance checked',r:false}]},
+ reasons:['Sales info does not match staff list','CM has not confirmed','Capital amount not approved','Duplicate fund account','Other'],
+ check:[{t:'Sales name and email match the staff list',r:true},{t:'Sales belongs to the selected CM',r:true},{t:'CM confirmed the request',r:true},{t:'Capital amount approved',r:true},{t:'No duplicate open request for this Sales',r:true},{t:'Funds transferred / balance checked',r:false}]},
  set:{sla:4,email:true,down:false,tgAct:true,token:'123456:SAMPLE-BOT-TOKEN',chatOps:'-1001111111111',chatAudit:'-1002222222222',ev:Object.fromEntries(Object.keys(EV).map(k=>[k,{ops:true,audit:k!=='sla'}]))},
  req:[],hist:[],cmts:[],checks:{},audit:[],tg:[],notifs:[]};
  const base={note:'',files:[]};
@@ -228,19 +228,19 @@ function seed(){
  trans(r,'Submitted','',now-4.8*H);as('o1');trans(r,'In Review','',now-2*H,{assignee:'o1'});S.checks[r.id]=[1,1,0,0,0,0].map(Boolean);
  r=mk('s2',26,{type:'Add fund account',bd:'Maria Santos',capital:'2500',country:'Indonesia'});
  trans(r,'Submitted','',now-25*H);as('o1');trans(r,'In Review','',now-24*H,{assignee:'o1'});
- trans(r,'Need Info','BD has not confirmed yet, please attach the BD approval.',now-23*H,{needFields:['files'],needNote:'BD has not confirmed yet, please attach the BD approval.'});
- as('s2');r.files.push({n:'BD_approval.pdf',s:210e3});trans(r,'Submitted','BD approval attached',now-0.8*H);
+ trans(r,'Need Info','CM has not confirmed yet, please attach the CM approval.',now-23*H,{needFields:['files'],needNote:'CM has not confirmed yet, please attach the CM approval.'});
+ as('s2');r.files.push({n:'CM_approval.pdf',s:210e3});trans(r,'Submitted','CM approval attached',now-0.8*H);
  r=mk('s2',50,{type:'Add fund account',bd:'Nguyen Minh Chau',capital:'5000',country:'Vietnam',dupReason:'Second account for a new market'});
  trans(r,'Submitted','',now-49*H);as('o2');trans(r,'In Review','',now-48*H,{assignee:'o2'});
  trans(r,'Rejected','Duplicate fund account · One fund account per Sales in Phase 1',now-47*H,{reject:{reason:'Duplicate fund account',note:'One fund account per Sales in Phase 1'}});
- r=mk('s1',40,{type:'Other',bd:'Karim Nasser',capital:'1000',country:'United Arab Emirates',note:'Move fund account to another BD'});
+ r=mk('s1',40,{type:'Other',bd:'Karim Nasser',capital:'1000',country:'United Arab Emirates',note:'Move fund account to another CM'});
  trans(r,'Submitted','',now-39*H);as('s1');trans(r,'Cancelled','No longer needed',now-38*H,{cancelReason:'No longer needed'});
- as('o1');S.cmts.push({id:uid(),rid:S.req[4].id,by:'o1',text:'Is the 20,000 USD top-up approved by the BD?',t:now-1.5*H});
- as('s2');S.cmts.push({id:uid(),rid:S.req[4].id,by:'s2',text:'Yes, BD approved it by email yesterday.',t:now-1.2*H});
+ as('o1');S.cmts.push({id:uid(),rid:S.req[4].id,by:'o1',text:'Is the 20,000 USD top-up approved by the CM?',t:now-1.5*H});
+ as('s2');S.cmts.push({id:uid(),rid:S.req[4].id,by:'s2',text:'Yes, CM approved it by email yesterday.',t:now-1.2*H});
  S.audit.sort((a,b)=>b.t-a.t);S.tg.sort((a,b)=>b.t-a.t);S.notifs.sort((a,b)=>b.t-a.t);me=null;S.me=null}
 
 function save(){try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
-function load(){try{const v=JSON.parse(localStorage.getItem(LS));return v&&v.ver===5?v:null}catch(e){return null}}
+function load(){try{const v=JSON.parse(localStorage.getItem(LS));return v&&v.ver===6?v:null}catch(e){return null}}
 
 function toast(m){const t=document.getElementById('toast');t.textContent=m;t.style.display='block';clearTimeout(t._t);t._t=setTimeout(()=>t.style.display='none',3200)}
 let mcb=null;
@@ -288,10 +288,10 @@ function vDash(){
  return `<h2>My requests</h2><p class="sub">Requests that need your input stay at the top.</p>
  <div class="tiles">${ST.slice(0,6).map(s=>`<button class="tile ${flt.st===s?'on':''}" data-a="fst" data-v="${s}">${badge(s)}<b>${mine.filter(r=>r.status===s).length}</b></button>`).join('')}</div>
  ${filters(false)}
- ${rows(list,[['Request',r=>`<b>${r.code}</b>${r.status==='Need Info'?'<br><span class="tag">Needs your input</span>':''}`],['BD',r=>esc(r.bd)],['Capital (USD)',r=>usd(r.capital)],['Type',r=>esc(r.type)],['Status',r=>badge(r.status)],['Ops owner',r=>esc(r.assignee?user(r.assignee).name:'—')],['Created',r=>fmt(r.createdAt)],['Updated',r=>fmt(r.updatedAt)]])}`}
+ ${rows(list,[['Request',r=>`<b>${r.code}</b>${r.status==='Need Info'?'<br><span class="tag">Needs your input</span>':''}`],['CM',r=>esc(r.bd)],['Capital (USD)',r=>usd(r.capital)],['Type',r=>esc(r.type)],['Status',r=>badge(r.status)],['Ops owner',r=>esc(r.assignee?user(r.assignee).name:'—')],['Created',r=>fmt(r.createdAt)],['Updated',r=>fmt(r.updatedAt)]])}`}
 
 function filters(staff){return `<div class="filters">
- <input id="fq" type="search" placeholder="Search code, Sales, email, BD" value="${esc(flt.q)}" aria-label="Search">
+ <input id="fq" type="search" placeholder="Search code, Sales, email, CM" value="${esc(flt.q)}" aria-label="Search">
  <select id="fst" aria-label="Status">${opt(ST,flt.st,'All statuses')}</select>
  <select id="ftype" aria-label="Type">${opt(S.lk.types,flt.type,'All types')}</select>
  ${staff?`<select id="fsales" aria-label="Sales">${opt(S.users.filter(u=>u.role==='sales').map(u=>[u.id,u.name]),flt.sales,'All Sales')}</select><select id="fasg" aria-label="Owner">${opt(S.users.filter(u=>u.role==='ops').map(u=>[u.id,u.name]),flt.asg,'All owners')}</select>`:''}
@@ -308,7 +308,7 @@ function vQueue(){
  return `<h2>${ro?'All requests':'Queue'}</h2><p class="sub">${ro?'Read-only view. ':''}Resubmitted requests first, then oldest first. Red rows are unclaimed past the ${S.set.sla}-hour SLA.</p>
  <div class="tabs">${tl.map(t=>`<button class="${t[0]===flt.tab?'on':''}" data-a="tab" data-v="${t[0]}">${t[1]} (${S.req.filter(t[2]).length})</button>`).join('')}</div>
  ${filters(true)}${ro?`<div class="row" style="margin-bottom:12px"><button class="btn" data-a="exportReq">Export list (XLSX/CSV)</button></div>`:''}
- ${rows(list,[['Request',r=>`<b>${r.code}</b>${r.resubmitted&&r.status==='Submitted'?'<br><span class="tag">Resubmitted</span>':''}`],['Sales',r=>esc(r.salesName||user(r.salesId).name)],['BD',r=>esc(r.bd)],['Capital (USD)',r=>usd(r.capital)],['Type',r=>esc(r.type)],['Status',r=>badge(r.status)],['Owner',r=>esc(r.assignee?user(r.assignee).name:'—')],['Waiting',r=>CLOSED.includes(r.status)?'—':dur(Date.now()-(r.submittedAt||r.createdAt))]])}`}
+ ${rows(list,[['Request',r=>`<b>${r.code}</b>${r.resubmitted&&r.status==='Submitted'?'<br><span class="tag">Resubmitted</span>':''}`],['Sales',r=>esc(r.salesName||user(r.salesId).name)],['CM',r=>esc(r.bd)],['Capital (USD)',r=>usd(r.capital)],['Type',r=>esc(r.type)],['Status',r=>badge(r.status)],['Owner',r=>esc(r.assignee?user(r.assignee).name:'—')],['Waiting',r=>CLOSED.includes(r.status)?'—':dur(Date.now()-(r.submittedAt||r.createdAt))]])}`}
 
 function fieldInput(f,d,lock,err){
  const v=d[f.k]??'',dis=lock?'disabled':'',id='ff_'+f.k;
@@ -391,7 +391,7 @@ function vReports(){
 function vTg(){
  const l=S.tg.filter(m=>m.g===tgTab),ad=me.role==='admin',seen=new Set();
  const kb=m=>{if(!m.btn||!m.ok||!S.set.tgAct||seen.has(m.rid))return'';seen.add(m.rid);const r=S.req.find(x=>x.id===m.rid);if(!r)return'';if(r.status!=='Submitted'||(r.assignee&&r.assignee!==me.id))return `<div class="kb done">Handled · ${r.status}${r.assignee?' · '+esc(user(r.assignee).name):''}</div>`;const c=me.role==='ops'?'':'disabled title="Only Ops with a linked Telegram account"';return `<div class="kb"><button data-a="tgaccept" data-v="${r.id}" ${c}>✅ Accept</button><button data-a="tgreject" data-v="${r.id}" ${c}>❌ Reject</button></div>`};
- return `<h2>Telegram ${ad?'log':'feed'}</h2><p class="sub">What the bot posts to each group. In the Ops group, new and resubmitted requests come with Accept / Reject buttons; the result is written back to the portal. Messages carry only code, Sales name, BD, capital, type, status and link — never email, phone or files.${S.set.down?' <b class="tag">Telegram outage simulation is ON.</b>':''}</p>
+ return `<h2>Telegram ${ad?'log':'feed'}</h2><p class="sub">What the bot posts to each group. In the Ops group, new and resubmitted requests come with Accept / Reject buttons; the result is written back to the portal. Messages carry only code, Sales name, CM, capital, type, status and link — never email, phone or files.${S.set.down?' <b class="tag">Telegram outage simulation is ON.</b>':''}</p>
  <div class="tabs">${[['ops','Ops group'],['audit','Audit group']].map(([k,l])=>`<button class="${tgTab===k?'on':''}" data-a="tgtab" data-v="${k}">${l} (${S.tg.filter(m=>m.g===k).length})</button>`).join('')}</div>
  <div class="tgw">${l.slice(0,80).map(m=>`<div><div class="tgm ${m.ok?'':'fail'}">${esc(m.text)}<div class="m">${fmt(m.t)} · ${m.ok?'✓ delivered':`<b class="tag">Failed after ${m.tries} tries</b>`}${!m.ok&&ad?`<button class="btn" data-a="retry" data-v="${m.id}">Resend</button>`:''}</div></div>${kb(m)}</div>`).join('')||'<div class="empty">No messages.</div>'}</div>`}
 
@@ -400,7 +400,7 @@ function vUsers(){const R={sales:'Sales',ops:'Ops',audit:'Audit',admin:'Admin'};
  <div class="scroll"><table class="stack"><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>2FA</th><th>Status</th><th></th></tr></thead><tbody>${S.users.map(u=>`<tr><td>${esc(u.name)}</td><td>${esc(u.email)}</td><td><select data-role="${u.id}" aria-label="Role" ${u.id===me.id?'disabled':''}>${opt(Object.entries(R),u.role)}</select></td><td>${u.role==='sales'?'Optional':'Required'}</td><td>${u.active?'Active':'<span class="tag">Deactivated</span>'}</td><td><div class="row">${u.id===me.id?'':`<button class="btn" data-a="toggleUser" data-v="${u.id}">${u.active?'Deactivate':'Reactivate'}</button>`}<button class="btn" data-a="resetpw" data-v="${u.id}">Reset password / 2FA</button></div></td></tr>`).join('')}</tbody></table></div>`}
 
 function vLookups(){
- const L=[['types','Request types'],['servers','Servers'],['bds','BD list'],['reasons','Rejection reasons'],['countries','Countries']];
+ const L=[['types','Request types'],['servers','Servers'],['bds','CM list'],['reasons','Rejection reasons'],['countries','Countries']];
  return `<h2>Lookups &amp; checklist</h2><p class="sub">Dropdowns and the Ops checklist change here, without code.</p>
  <div class="det" style="grid-template-columns:repeat(auto-fit,minmax(280px,1fr))">${L.map(([k,l])=>`<div class="box"><h3>${l}</h3>${S.lk[k].map((v,i)=>`<span class="chip">${esc(v)}<button data-a="rmlk" data-v="${k}:${i}" aria-label="Remove">×</button></span>`).join('')}<form class="row" data-lk="${k}" style="margin-top:8px"><input name="v" placeholder="Add…" required><button class="btn">Add</button></form></div>`).join('')}
  <div class="box"><h3>Attachments required for</h3>${S.lk.types.map(t=>`<label class="row" style="min-height:40px"><input type="checkbox" data-a="doctype" data-v="${esc(t)}" ${S.lk.docTypes.includes(t)?'checked':''} style="width:20px;min-height:20px"> ${esc(t)}</label>`).join('')}</div></div>
@@ -471,7 +471,7 @@ const A={
  readall(){S.notifs.forEach(n=>n.to===me.id&&(n.read=true));render()},
  opennote(id){const n=S.notifs.find(x=>x.id===id);n.read=true;A.open(n.rid)},
  retry(id){const m=S.tg.find(x=>x.id===id);if(S.set.down){m.tries+=3;toast('Still failing — Telegram unreachable');}else{m.ok=true;m.tries++;toast('Resent')}log('Telegram resend',m.code,m.ok?'Delivered':'Failed');render()},
- exportReq(){const l=S.req.filter(vis);showExport('Requests',csv([['Code','Status','Type','Sales name','Sales email','BD','Capital (USD)','Country','Owner','Created','Submitted','Closed','Need Info rounds'],...l.map(r=>[r.code,r.status,r.type,r.salesName,r.salesEmail,r.bd,r.capital,r.country,r.assignee?user(r.assignee).name:'',fmt(r.createdAt),fmt(r.firstSubmit),fmt(r.closedAt),needCount(r)])]))},
+ exportReq(){const l=S.req.filter(vis);showExport('Requests',csv([['Code','Status','Type','Sales name','Sales email','CM','Capital (USD)','Country','Owner','Created','Submitted','Closed','Need Info rounds'],...l.map(r=>[r.code,r.status,r.type,r.salesName,r.salesEmail,r.bd,r.capital,r.country,r.assignee?user(r.assignee).name:'',fmt(r.createdAt),fmt(r.firstSubmit),fmt(r.closedAt),needCount(r)])]))},
  exportAudit(){showExport('Audit log',csv([['Time (GMT+7)','User','Role','IP','Action','Request','Detail'],...S.audit.map(a=>[fmt(a.t),a.u,a.role,a.ip,a.act,a.code,a.detail])]))},
  copyexp(){navigator.clipboard.writeText(document.getElementById('exp').value).then(()=>toast('Copied'),()=>{exp.select();toast('Press Ctrl/Cmd + C to copy')})},
  adduser(){modal('Add user',`<div class="f"><label for="un">Full name *</label><input id="un" required></div><div class="f"><label for="ue">Company email *</label><input id="ue" type="email" required></div><div class="f"><label for="ur">Role</label><select id="ur">${opt([['sales','Sales'],['ops','Ops'],['audit','Audit'],['admin','Admin']],'sales')}</select></div><p class="note">The user gets a temporary password and must change it at first sign-in.</p>`,'Create',()=>{if(!un.value.trim()||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(ue.value)){toast('Name and a valid email are required');return false}const u={id:uid(),name:un.value.trim(),email:ue.value.trim(),role:ur.value,active:true,ip:'10.1.5.'+Math.floor(Math.random()*200)};S.users.push(u);log('Create user','',`${u.name} · ${u.role}`);render()})},
@@ -509,7 +509,7 @@ document.addEventListener('dragleave',e=>{const d=e.target.closest&&e.target.clo
 document.addEventListener('drop',e=>{const d=e.target.closest&&e.target.closest('#drop');if(d){e.preventDefault();addFiles(e.dataTransfer.files)}});
 setInterval(()=>{if(me&&Date.now()-lastAct>30*60e3){A.logout();toast('Signed out after 30 minutes of inactivity')}},60e3);
 
-const start=d=>{S=(d&&d.S&&d.S.ver===5)?d.S:(load()||(seed(),S));if(d&&d.view){view=d.view;sel=d.sel}me=S.me?user(S.me):null;if(me&&!view)view=NAV[me.role][0][0];render()};
+const start=d=>{S=(d&&d.S&&d.S.ver===6)?d.S:(load()||(seed(),S));if(d&&d.view){view=d.view;sel=d.sel}me=S.me?user(S.me):null;if(me&&!view)view=NAV[me.role][0][0];render()};
 window.claude?.hot?.snapshot?.(()=>({S,view,sel}));
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
 }
