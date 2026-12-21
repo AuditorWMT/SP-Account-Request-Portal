@@ -300,14 +300,15 @@ function filters(staff){return `<div class="filters">
 
 function vQueue(){
  const ro=me.role!=='ops';
- const tabs=[['un','Unclaimed',r=>r.status==='Submitted'&&!r.assignee],['mine','Mine',r=>r.assignee===me.id&&['In Review','Submitted'].includes(r.status)],['wait','Waiting on Sales',r=>r.status==='Need Info'],['closed','Closed',r=>CLOSED.includes(r.status)],['all','All',r=>r.status!=='Draft']];
+ const tabs=[['un','Unclaimed',r=>r.status==='Submitted'&&!r.assignee],['wait','Waiting on Sales',r=>r.status==='Need Info'],['closed','Closed',r=>CLOSED.includes(r.status)],['all','All',r=>r.status!=='Draft']];
  const tl=ro?[['open','Open',r=>!CLOSED.includes(r.status)&&r.status!=='Draft'],['closed','Closed',r=>CLOSED.includes(r.status)],['all','All',r=>r.status!=='Draft']]:tabs;
+ if(!ro){flt.sales='';flt.asg=''}
  if(!tl.find(t=>t[0]===flt.tab))flt.tab=tl[0][0];
  const tab=tl.find(t=>t[0]===flt.tab);
  const list=applyF(S.req.filter(tab[2])).sort((a,b)=>(b.resubmitted&&b.status==='Submitted')-(a.resubmitted&&a.status==='Submitted')||(a.submittedAt||a.createdAt)-(b.submittedAt||b.createdAt));
  return `<h2>${ro?'All requests':'Queue'}</h2><p class="sub">${ro?'Read-only view. ':''}Resubmitted requests first, then oldest first. Red rows are unclaimed past the ${S.set.sla}-hour SLA.</p>
  <div class="tabs">${tl.map(t=>`<button class="${t[0]===flt.tab?'on':''}" data-a="tab" data-v="${t[0]}">${t[1]} (${S.req.filter(t[2]).length})</button>`).join('')}</div>
- ${filters(true)}${ro?`<div class="row" style="margin-bottom:12px"><button class="btn" data-a="exportReq">Export list (XLSX/CSV)</button></div>`:''}
+ ${filters(ro)}${ro?`<div class="row" style="margin-bottom:12px"><button class="btn" data-a="exportReq">Export list (XLSX/CSV)</button></div>`:''}
  ${rows(list,[['Request',r=>`<b>${r.code}</b>${r.resubmitted&&r.status==='Submitted'?'<br><span class="tag">Resubmitted</span>':''}`],['Sales',r=>esc(r.salesName||user(r.salesId).name)],['CM',r=>esc(r.bd)],['Capital (USD)',r=>usd(r.capital)],['Type',r=>esc(r.type)],['Status',r=>badge(r.status)],['Owner',r=>esc(r.assignee?user(r.assignee).name:'—')],['Waiting',r=>CLOSED.includes(r.status)?'—':dur(Date.now()-(r.submittedAt||r.createdAt))]])}`}
 
 function fieldInput(f,d,lock,err){
