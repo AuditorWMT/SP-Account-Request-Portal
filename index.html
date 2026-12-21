@@ -118,7 +118,7 @@ textarea{min-height:90px;width:100%}
 .tgm .m{font-size:11px;color:var(--mut);margin-top:6px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .bars div{display:grid;grid-template-columns:130px minmax(0,1fr) 40px;gap:10px;align-items:center;padding:4px 0;font-size:14px}
 .bars i{display:block;height:14px;background:var(--teal);border-radius:3px}
-.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:18px}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:18px}
 .kpi div{border-top:3px solid var(--teal);padding-top:8px}
 .kpi b{display:block;font:400 34px "Libre Caslon Text",serif}
 .login{max-width:980px;margin:30px auto;padding:0 20px}
@@ -134,7 +134,7 @@ textarea{min-height:90px;width:100%}
 
 <script>
 {
-const LS='spportal.v7',H=3600e3,BIG=20000;
+const LS='spportal.v8',H=3600e3,BIG=20000;
 const ST=['Draft','Submitted','In Review','Need Info','Completed','Rejected','Cancelled'];
 const CLOSED=['Completed','Rejected','Cancelled'];
 const cls=s=>s.replace(' ','');
@@ -158,7 +158,7 @@ const FL=Object.fromEntries(FIELDS.map(f=>[f.k,f.l]));
 const EV={new:'Request submitted',resubmit:'Resubmitted after Need Info',claim:'Ops claimed (In Review)',needinfo:'Ops requested info (Need Info)',completed:'Completed',rejected:'Rejected',cancelled:'Sales cancelled',sla:'Over SLA, unclaimed'};
 const EVT={new:'NEW',resubmit:'RESUBMITTED',claim:'IN REVIEW',needinfo:'NEED INFO',completed:'COMPLETED',rejected:'REJECTED',cancelled:'CANCELLED',sla:'SLA BREACH'};
 
-let S,me=null,view='',sel=null,ed=null,flt={st:'',type:'',q:'',from:'',to:'',tab:'',sales:'',asg:''},afl={u:'',a:'',q:'',from:'',to:''},tgTab='ops',lastAct=Date.now();
+let S,me=null,view='',sel=null,ed=null,flt={st:'',type:'',q:'',from:'',to:'',tab:'',sales:'',asg:''},afl={u:'',a:'',q:'',from:'',to:''},tgTab='ops',rCm='',lastAct=Date.now();
 
 function validate(d){const e={},s=v=>String(v??'').trim();
  if(!s(d.type))e.type='Required';
@@ -198,7 +198,7 @@ function trans(r,to,note,t,extra){t=t||Date.now();const from=r.status;
 
 function seed(){
  const now=Date.now();
- S={ver:7,users:[
+ S={ver:8,users:[
  {id:'s1',name:'Nguyen Van An',email:'an.nguyen@company.com',role:'sales',active:true,ip:'10.1.2.21'},
  {id:'s2',name:'Tran Thi Bich',email:'bich.tran@company.com',role:'sales',active:true,ip:'10.1.2.34'},
  {id:'s3',name:'Hoang Gia Bao',email:'bao.hoang@company.com',role:'sales',active:false,ip:'10.1.2.40'},
@@ -239,10 +239,13 @@ function seed(){
  trans(r,'Submitted','',now-39*H);as('s1');trans(r,'Cancelled','No longer needed',now-38*H,{cancelReason:'No longer needed'});
  as('o1');S.cmts.push({id:uid(),rid:S.req[4].id,by:'o1',text:'Is the 20,000 USD top-up approved by the CM?',t:now-1.5*H});
  as('s2');S.cmts.push({id:uid(),rid:S.req[4].id,by:'s2',text:'Yes, CM approved it by email yesterday.',t:now-1.2*H});
+ r=mk('s2',60,{type:'Top up fund account',bd:'Maria Santos',capital:'8000',country:'Indonesia'});
+ trans(r,'Submitted','',now-59*H);as('o2');trans(r,'In Review','',now-58*H,{assignee:'o2'});S.checks[r.id]=[1,1,1,1,1,1].map(Boolean);
+ trans(r,'Completed','Top-up on 7001907, MT5-Live02',now-55*H,{result:{login:'7001907',server:'MT5-Live02',amt:'8000',date:ymd(now-55*H),note:'Balance topped up.'}});
  S.audit.sort((a,b)=>b.t-a.t);S.tg.sort((a,b)=>b.t-a.t);S.notifs.sort((a,b)=>b.t-a.t);me=null;S.me=null}
 
 function save(){try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
-function load(){try{const v=JSON.parse(localStorage.getItem(LS));return v&&v.ver===7?v:null}catch(e){return null}}
+function load(){try{const v=JSON.parse(localStorage.getItem(LS));return v&&v.ver===8?v:null}catch(e){return null}}
 
 function toast(m){const t=document.getElementById('toast');t.textContent=m;t.style.display='block';clearTimeout(t._t);t._t=setTimeout(()=>t.style.display='none',3200)}
 let mcb=null;
@@ -398,13 +401,15 @@ function readSteps(){const f=document.getElementById('slaf');if(!f)return null;c
   if(!n){toast('Every step needs a name');return null}if(!(h>0)){toast(`${n}: SLA must be above 0`);return null}if(to===fr){toast(`${n}: start and end status must differ`);return null}
   out.push({id:st.id,n,f:fr,to,w:g('w'),h})}return out}
 function vReports(){
- const sub=S.req.filter(r=>r.firstSubmit),done=sub.filter(r=>r.status==='Completed'),closed=sub.filter(r=>CLOSED.includes(r.status));
+ const sub=S.req.filter(r=>r.firstSubmit&&(!rCm||r.bd===rCm)),done=sub.filter(r=>r.status==='Completed'),closed=sub.filter(r=>CLOSED.includes(r.status));
+ const amt=r=>+(r.result?.amt||r.capital)||0,nw=done.filter(r=>r.type==='Add fund account'),tu=done.filter(r=>r.type==='Top up fund account'),cms=[...new Set([...S.lk.bds,...S.req.map(r=>r.bd).filter(Boolean)])];
  const avg=done.length?done.reduce((s,r)=>s+r.closedAt-r.firstSubmit,0)/done.length:0;
  const ni=sub.length?(sub.reduce((s,r)=>s+needCount(r),0)/sub.length).toFixed(2):'0';
  const rej=closed.length?Math.round(sub.filter(r=>r.status==='Rejected').length/closed.length*100):0;
  const by=(f,list)=>list.reduce((o,r)=>{const k=f(r);if(k)o[k]=(o[k]||0)+1;return o},{});
- return `<h2>Reports</h2><p class="sub">Across ${sub.length} submitted requests.</p>
- <div class="kpi"><div><span class="note">Avg. Submitted → Completed</span><b>${dur(avg)}</b></div><div><span class="note">Avg. Need Info rounds per request</span><b>${ni}</b></div><div><span class="note">Rejection rate (of closed)</span><b>${rej}%</b></div><div><span class="note">Open now</span><b>${sub.filter(r=>!CLOSED.includes(r.status)).length}</b></div></div>
+ return `<h2>Reports</h2><p class="sub">Across ${sub.length} submitted requests${rCm?` for CM ${esc(rCm)}`:''}.</p>
+ <div class="filters"><select id="rcm" aria-label="Filter by CM">${opt(cms,rCm,'All CMs')}</select>${rCm?'<button class="btn" data-a="rcmclear">Clear</button>':''}</div>
+ <div class="kpi"><div><span class="note">New accounts granted</span><b>${nw.length}</b><span class="note">${usd(nw.reduce((a,r)=>a+amt(r),0))} USD funded</span></div><div><span class="note">Accounts topped up</span><b>${tu.length}</b><span class="note">${usd(tu.reduce((a,r)=>a+amt(r),0))} USD added</span></div><div><span class="note">Avg. Submitted → Completed</span><b>${dur(avg)}</b></div><div><span class="note">Avg. Need Info rounds per request</span><b>${ni}</b></div><div><span class="note">Rejection rate (of closed)</span><b>${rej}%</b></div><div><span class="note">Open now</span><b>${sub.filter(r=>!CLOSED.includes(r.status)).length}</b></div></div>
  <div class="det" style="grid-template-columns:repeat(auto-fit,minmax(280px,1fr))"><div class="box"><h3>By status</h3>${bars(Object.fromEntries(ST.slice(1).map(s=>[s,sub.filter(r=>r.status===s).length])))}</div>
  <div class="box"><h3>By Sales</h3>${bars(by(r=>user(r.salesId).name,sub))}</div><div class="box"><h3>By Ops owner</h3>${bars(by(r=>r.assignee&&user(r.assignee).name,sub))}</div></div>
  ${vSla(sub)}
@@ -450,6 +455,7 @@ const A={
  fclear(){Object.assign(flt,{st:'',type:'',q:'',from:'',to:'',sales:'',asg:''});render()},
  tab(v){flt.tab=v;render()},
  tgtab(v){tgTab=v;render()},
+ rcmclear(){rCm='';render()},
  mclose(v,el,e){if(el.dataset.self&&e.target!==el)return;mclose()},
  rmfile(i){ed.data.files.splice(+i,1);render()},
  edit(){const r=S.req.find(x=>x.id===sel);ed={id:r.id,req:r,data:JSON.parse(JSON.stringify(r)),err:{}};view='new';render()},
@@ -517,6 +523,7 @@ document.addEventListener('change',e=>{const t=e.target;
  if(t.id==='ffile'){addFiles(t.files);return}
  if(t.dataset&&t.dataset.role){const u=user(t.dataset.role);log('Change role','',`${u.name}: ${u.role} → ${t.value}`);u.role=t.value;render();return}
  const fm={fst:'st',ftype:'type',fsales:'sales',fasg:'asg',ffrom:'from',fto:'to'};if(fm[t.id]){flt[fm[t.id]]=t.value;render();return}
+ if(t.id==='rcm'){rCm=t.value;render();return}
  const am={au:'u',aa:'a',afrom:'from',ato:'to'};if(am[t.id]){afl[am[t.id]]=t.value;render()}});
 document.addEventListener('input',e=>{const t=e.target;
  if(t.closest&&t.closest('#rf')&&t.name){ed.data[t.name]=t.value;if(t.name==='capital'||t.name==='type'){const w=document.getElementById('fwrap_files');if(w)w.hidden=!needAtt(ed.data,ed.req)}if(ed.err[t.name]){delete ed.err[t.name];const f=t.closest('.f');f.classList.remove('bad');f.querySelector('.err')?.remove()}if(t.tagName==='TEXTAREA'){const c=t.parentNode.querySelector('.note');if(c)c.textContent=t.value.length+'/1,000'}return}
@@ -534,7 +541,7 @@ document.addEventListener('dragleave',e=>{const d=e.target.closest&&e.target.clo
 document.addEventListener('drop',e=>{const d=e.target.closest&&e.target.closest('#drop');if(d){e.preventDefault();addFiles(e.dataTransfer.files)}});
 setInterval(()=>{if(me&&Date.now()-lastAct>30*60e3){A.logout();toast('Signed out after 30 minutes of inactivity')}},60e3);
 
-const start=d=>{S=(d&&d.S&&d.S.ver===7)?d.S:(load()||(seed(),S));if(d&&d.view){view=d.view;sel=d.sel}me=S.me?user(S.me):null;if(me&&!view)view=NAV[me.role][0][0];render()};
+const start=d=>{S=(d&&d.S&&d.S.ver===8)?d.S:(load()||(seed(),S));if(d&&d.view){view=d.view;sel=d.sel}me=S.me?user(S.me):null;if(me&&!view)view=NAV[me.role][0][0];render()};
 window.claude?.hot?.snapshot?.(()=>({S,view,sel}));
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
 }
