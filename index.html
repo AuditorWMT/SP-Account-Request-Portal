@@ -75,7 +75,7 @@ textarea{min-height:90px;width:100%}
 <style>
 .form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 18px}
 .form .f{display:flex;flex-direction:column;gap:5px}
-.form .f.w{grid-column:1/-1}
+.form .f.w{grid-column:1/-1}.form .f[hidden]{display:none}
 .form label{font-size:13px;font-weight:600}
 .form .err{color:var(--red);font-size:12px}
 .form .bad input,.form .bad select,.form .bad textarea{border-color:var(--red)}
@@ -134,7 +134,7 @@ textarea{min-height:90px;width:100%}
 
 <script>
 {
-const LS='spportal.v4',H=3600e3;
+const LS='spportal.v5',H=3600e3,BIG=20000;
 const ST=['Draft','Submitted','In Review','Need Info','Completed','Rejected','Cancelled'];
 const CLOSED=['Completed','Rejected','Cancelled'];
 const cls=s=>s.replace(' ','');
@@ -166,9 +166,10 @@ function validate(d){const e={},s=v=>String(v??'').trim();
  for(const k of['bd','country'])if(!s(d[k]))e[k]='Required';
  if(!/^\d+(\.\d{1,2})?$/.test(s(d.capital))||!(+d.capital>0))e.capital='Amount above 0, max 2 decimals';
  if(s(d.note).length>1000)e.note='Max 1,000 characters';
- const req=S.lk.docTypes.includes(d.type);if(req&&!(d.files||[]).length)e.files='Attachment required for this request type';
+ if(!(d.files||[]).length){if(+d.capital>=BIG)e.files='Attach the approval for accounts of 20,000 USD or more';else if(S.lk.docTypes.includes(d.type))e.files='Attachment required for this request type'}
  return e}
 
+function needAtt(d,r){return +d.capital>=BIG||S.lk.docTypes.includes(d.type)||!!(r&&r.status==='Need Info'&&r.needFields.includes('files'))}
 function user(id){return S.users.find(u=>u.id===id)||{name:'—'}}
 function log(act,code,detail,t){S.audit.unshift({id:uid(),t:t||Date.now(),u:me?me.name:'System',role:me?me.role:'system',ip:me?me.ip:'—',act,code:code||'',detail:detail||''})}
 function notify(uidTo,text,rid,t){S.notifs.unshift({id:uid(),to:uidTo,text,rid,t:t||Date.now(),read:false})}
@@ -195,7 +196,7 @@ function trans(r,to,note,t,extra){t=t||Date.now();const from=r.status;
 
 function seed(){
  const now=Date.now();
- S={ver:4,users:[
+ S={ver:5,users:[
  {id:'s1',name:'Nguyen Van An',email:'an.nguyen@company.com',role:'sales',active:true,ip:'10.1.2.21'},
  {id:'s2',name:'Tran Thi Bich',email:'bich.tran@company.com',role:'sales',active:true,ip:'10.1.2.34'},
  {id:'s3',name:'Hoang Gia Bao',email:'bao.hoang@company.com',role:'sales',active:false,ip:'10.1.2.40'},
@@ -211,7 +212,7 @@ function seed(){
  set:{sla:4,email:true,down:false,tgAct:true,token:'123456:SAMPLE-BOT-TOKEN',chatOps:'-1001111111111',chatAudit:'-1002222222222',ev:Object.fromEntries(Object.keys(EV).map(k=>[k,{ops:true,audit:k!=='sla'}]))},
  req:[],hist:[],cmts:[],checks:{},audit:[],tg:[],notifs:[]};
  const base={note:'',files:[]};
- const mk=(sid,h,d)=>{const t=now-h*H;const u=user(sid);const r={id:uid(),code:nextCode(t),salesId:sid,status:'Draft',assignee:null,createdAt:t,updatedAt:t,needFields:[],needNote:'',salesName:u.name,salesEmail:u.email,...base,...d};S.req.push(r);me=u;log('Create request',r.code,'Draft',t);return r};
+ const mk=(sid,h,d)=>{const t=now-h*H;const u=user(sid);const r={id:uid(),code:nextCode(t),salesId:sid,status:'Draft',assignee:null,createdAt:t,updatedAt:t,needFields:[],needNote:'',salesName:u.name,salesEmail:u.email,...base,files:[],...d};S.req.push(r);me=u;log('Create request',r.code,'Draft',t);return r};
  const as=id=>me=user(id);
  let r;
  r=mk('s1',74,{type:'Add fund account',bd:'Tran Quoc Hung',capital:'5000',country:'Vietnam'});
@@ -223,7 +224,7 @@ function seed(){
  r=mk('s1',7,{type:'Add fund account',bd:'Karim Nasser',capital:'10000',country:'Egypt'});
  trans(r,'Submitted','',now-6.5*H);
  mk('s1',1,{type:'Top up fund account',bd:'',capital:'',country:'Philippines'});
- r=mk('s2',5,{type:'Top up fund account',bd:'Nguyen Minh Chau',capital:'20000',country:'Vietnam'});
+ r=mk('s2',5,{type:'Top up fund account',bd:'Nguyen Minh Chau',capital:'20000',country:'Vietnam',files:[{n:'Approval_20000_USD.pdf',s:180e3}]});
  trans(r,'Submitted','',now-4.8*H);as('o1');trans(r,'In Review','',now-2*H,{assignee:'o1'});S.checks[r.id]=[1,1,0,0,0,0].map(Boolean);
  r=mk('s2',26,{type:'Add fund account',bd:'Maria Santos',capital:'2500',country:'Indonesia'});
  trans(r,'Submitted','',now-25*H);as('o1');trans(r,'In Review','',now-24*H,{assignee:'o1'});
@@ -239,7 +240,7 @@ function seed(){
  S.audit.sort((a,b)=>b.t-a.t);S.tg.sort((a,b)=>b.t-a.t);S.notifs.sort((a,b)=>b.t-a.t);me=null;S.me=null}
 
 function save(){try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
-function load(){try{const v=JSON.parse(localStorage.getItem(LS));return v&&v.ver===4?v:null}catch(e){return null}}
+function load(){try{const v=JSON.parse(localStorage.getItem(LS));return v&&v.ver===5?v:null}catch(e){return null}}
 
 function toast(m){const t=document.getElementById('toast');t.textContent=m;t.style.display='block';clearTimeout(t._t);t._t=setTimeout(()=>t.style.display='none',3200)}
 let mcb=null;
@@ -317,7 +318,9 @@ function fieldInput(f,d,lock,err){
  else if(f.t==='file')inp=`${lock?'':`<label class="drop" id="drop" for="ffile">Drag files here or <u>browse</u> · PDF/JPG/PNG/XLSX, ≤ 10 MB each, max 10<input id="ffile" type="file" multiple accept=".pdf,.jpg,.jpeg,.png,.xlsx" hidden></label>`}<div>${(d.files||[]).map((x,i)=>`<span class="chip">${esc(x.n)} · ${(x.s/1e6).toFixed(1)} MB${lock?'':`<button type="button" data-a="rmfile" data-v="${i}" aria-label="Remove">×</button>`}</span>`).join('')}</div>`;
  else inp=`<input id="${id}" name="${f.k}" ${f.t==='email'?'type="email"':f.t==='num'||f.t==='dec'?'inputmode="decimal"':''} value="${esc(v)}" ${dis}>`;
  const r=ed.req,flag=r&&r.status==='Need Info'&&r.needFields.includes(f.k);
- return `<div class="f ${f.t==='area'||f.t==='file'?'w':''} ${err?'bad':''} ${flag?'flag':''}"><label for="${id}">${f.l}${f.r||(f.k==='files'&&S.lk.docTypes.includes(d.type))?' *':''}</label>${inp}${err?`<span class="err">${err}</span>`:''}${flag?'<span class="tag">Flagged by Ops — please fix</span>':''}</div>`}
+ const fh=f.k==='files'?` id="fwrap_files" ${needAtt(d,r)?'':'hidden'}`:'';
+ if(f.k==='files')inp=`<span class="note">Required for 20,000 USD or more: attach the approval to open an account of this size.</span>`+inp;
+ return `<div class="f ${f.t==='area'||f.t==='file'?'w':''} ${err?'bad':''} ${flag?'flag':''}"${fh}><label for="${id}">${f.l}${f.r||f.k==='files'?' *':''}</label>${inp}${err?`<span class="err">${err}</span>`:''}${flag?'<span class="tag">Flagged by Ops — please fix</span>':''}</div>`}
 
 function vForm(){
  if(!ed)ed={id:null,req:null,data:{files:[],salesName:me.name,salesEmail:me.email},err:{}};
@@ -355,7 +358,7 @@ function vDetail(){
  ${r.dupReason?`<div class="box"><span class="tag">Duplicate request warning acknowledged</span><br>${esc(r.dupReason)}</div>`:''}
  <div class="det"><div>
  <div class="kv">${show.map(f=>`<div class="${ni&&r.needFields.includes(f.k)?'miss':''}"><span>${f.l}${ni&&r.needFields.includes(f.k)?' · <b class="tag">missing / wrong</b>':''}</span>${esc(r[f.k])||'—'}</div>`).join('')}</div>
- <div class="box ${ni&&r.needFields.includes('files')?'r':''}"><h3>Attachments</h3>${r.files.length?r.files.map(x=>`<span class="chip">${esc(x.n)} · ${(x.s/1e6).toFixed(1)} MB</span>`).join(''):'<span class="note">None</span>'}<p class="note" style="margin:6px 0 0">Stored privately; download links expire and need sign-in.</p></div>
+ ${r.files.length||needAtt(r,r)?`<div class="box ${ni&&r.needFields.includes('files')?'r':''}"><h3>Attachments</h3>${r.files.length?r.files.map(x=>`<span class="chip">${esc(x.n)} · ${(x.s/1e6).toFixed(1)} MB</span>`).join(''):'<span class="note">None</span>'}<p class="note" style="margin:6px 0 0">Stored privately; download links expire and need sign-in.</p></div>`:''}
  <div class="box"><h3>Conversation</h3>${cm.map(c=>`<div class="cm ${c.by===me.id?'me':''}"><b>${esc(user(c.by).name)}</b> <span class="note">${fmt(c.t)}</span><div>${esc(c.text)}</div></div>`).join('')||'<p class="note">No comments yet.</p>'}
  ${canCm?`<form id="cf"><textarea id="ctext" placeholder="Write a comment for ${me.role==='sales'?'Ops':'Sales'}…" maxlength="1000"></textarea><div class="row" style="margin-top:8px"><button class="btn p">Send comment</button></div></form>`:''}</div>
  </div><aside>
@@ -479,7 +482,7 @@ const A={
  ckreq(i,el){S.lk.check[+i].r=el.checked;log('Checklist config','',`${S.lk.check[+i].t}: ${el.checked?'required':'optional'}`);render()},
  rmck(i){const x=S.lk.check.splice(+i,1)[0];log('Checklist config','',`Removed: ${x.t}`);render()}
 };
-function copyF(r,d){FIELDS.forEach(f=>{if(f.k==='files')r.files=[...(d.files||[])];else r[f.k]=String(d[f.k]??'').trim()})}
+function copyF(r,d){FIELDS.forEach(f=>{if(f.k==='files')r.files=needAtt(d,r)?[...(d.files||[])]:[];else r[f.k]=String(d[f.k]??'').trim()})}
 function logDiff(r,d){const ch=FIELDS.filter(f=>f.k!=='files'&&String(r[f.k]??'')!==String(d[f.k]??'').trim()).map(f=>`${f.l}: "${r[f.k]??''}" → "${String(d[f.k]??'').trim()}"`);if(ch.length)log('Edit request',r.code,ch.join('; '))}
 
 function addFiles(list){const ok=/\.(pdf|jpe?g|png|xlsx)$/i;for(const f of list){if(ed.data.files.length>=10){toast('Max 10 files');break}if(!ok.test(f.name)){toast(`${f.name}: type not allowed`);continue}if(f.size>10e6){toast(`${f.name}: over 10 MB`);continue}ed.data.files.push({n:f.name,s:f.size});if(ed.req)log('Upload file',ed.req.code,f.name)}render()}
@@ -492,7 +495,7 @@ document.addEventListener('change',e=>{const t=e.target;
  const fm={fst:'st',ftype:'type',fsales:'sales',fasg:'asg',ffrom:'from',fto:'to'};if(fm[t.id]){flt[fm[t.id]]=t.value;render();return}
  const am={au:'u',aa:'a',afrom:'from',ato:'to'};if(am[t.id]){afl[am[t.id]]=t.value;render()}});
 document.addEventListener('input',e=>{const t=e.target;
- if(t.closest&&t.closest('#rf')&&t.name){ed.data[t.name]=t.value;if(ed.err[t.name]){delete ed.err[t.name];const f=t.closest('.f');f.classList.remove('bad');f.querySelector('.err')?.remove()}if(t.tagName==='TEXTAREA'){const c=t.parentNode.querySelector('.note');if(c)c.textContent=t.value.length+'/1,000'}return}
+ if(t.closest&&t.closest('#rf')&&t.name){ed.data[t.name]=t.value;if(t.name==='capital'||t.name==='type'){const w=document.getElementById('fwrap_files');if(w)w.hidden=!needAtt(ed.data,ed.req)}if(ed.err[t.name]){delete ed.err[t.name];const f=t.closest('.f');f.classList.remove('bad');f.querySelector('.err')?.remove()}if(t.tagName==='TEXTAREA'){const c=t.parentNode.querySelector('.note');if(c)c.textContent=t.value.length+'/1,000'}return}
  if(t.id==='fq'||t.id==='aq'){clearTimeout(t._d);const id=t.id,v=t.value;t._d=setTimeout(()=>{if(id==='fq')flt.q=v;else afl.q=v;render();const n=document.getElementById(id);n.focus();n.setSelectionRange(v.length,v.length)},250)}});
 document.addEventListener('submit',e=>{e.preventDefault();const f=e.target;
  if(f.id==='mf'){if(mcb){const r=mcb();if(r!==false)mclose()}return}
@@ -506,7 +509,7 @@ document.addEventListener('dragleave',e=>{const d=e.target.closest&&e.target.clo
 document.addEventListener('drop',e=>{const d=e.target.closest&&e.target.closest('#drop');if(d){e.preventDefault();addFiles(e.dataTransfer.files)}});
 setInterval(()=>{if(me&&Date.now()-lastAct>30*60e3){A.logout();toast('Signed out after 30 minutes of inactivity')}},60e3);
 
-const start=d=>{S=(d&&d.S&&d.S.ver===4)?d.S:(load()||(seed(),S));if(d&&d.view){view=d.view;sel=d.sel}me=S.me?user(S.me):null;if(me&&!view)view=NAV[me.role][0][0];render()};
+const start=d=>{S=(d&&d.S&&d.S.ver===5)?d.S:(load()||(seed(),S));if(d&&d.view){view=d.view;sel=d.sel}me=S.me?user(S.me):null;if(me&&!view)view=NAV[me.role][0][0];render()};
 window.claude?.hot?.snapshot?.(()=>({S,view,sel}));
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
 }
