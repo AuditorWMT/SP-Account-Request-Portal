@@ -380,6 +380,19 @@ function vAudit(){
  <div class="scroll"><table class="stack"><thead><tr><th>Time (GMT+7)</th><th>User</th><th>Role</th><th>IP</th><th>Action</th><th>Request</th><th>Detail</th></tr></thead><tbody>${l.slice(0,300).map(a=>`<tr><td>${fmt(a.t)}</td><td>${esc(a.u)}</td><td>${a.role}</td><td>${esc(a.ip)}</td><td>${esc(a.act)}</td><td>${esc(a.code)}</td><td>${esc(a.detail)}</td></tr>`).join('')}</tbody></table></div>`}
 
 function bars(obj){const m=Math.max(1,...Object.values(obj));return `<div class="bars">${Object.entries(obj).map(([k,v])=>`<div><span>${esc(k)}</span><i style="width:${v/m*100}%"></i><b>${v}</b></div>`).join('')}</div>`}
+const STEPS=[['claim','Submitted → claimed by Ops','Ops','sla',4],['review','In Review → decision','Ops','slaRev',24],['ni','Need Info → Sales resubmits','Sales','slaNi',24],['total','Submitted → Completed (end to end)','All','slaTot',48]];
+const slaH=k=>{const d=STEPS.find(x=>x[0]===k);return +(S.set[d[3]]??d[4])};
+function segs(r){const h=S.hist.filter(x=>x.rid===r.id).sort((a,b)=>a.t-b.t),o=[];let open=null;
+ for(const x of h){if(open){const end=(open.k==='claim'&&x.to!=='Submitted')||(open.k==='review'&&x.from==='In Review')||(open.k==='ni'&&x.from==='Need Info');if(end){o.push({k:open.k,ms:x.t-open.t,done:true});open=null}}
+  if(x.to==='Submitted')open={k:'claim',t:x.t};else if(x.to==='In Review')open={k:'review',t:x.t};else if(x.to==='Need Info')open={k:'ni',t:x.t}}
+ if(open)o.push({k:open.k,ms:Date.now()-open.t,done:false});
+ if(r.firstSubmit)o.push({k:'total',ms:(r.status==='Completed'?r.closedAt:Date.now())-r.firstSubmit,done:r.status==='Completed'});
+ return o.filter(x=>x.k!=='total'||x.done||!CLOSED.includes(r.status))}
+function vSla(sub){const all=sub.flatMap(segs),edit=['ops','audit','admin'].includes(me.role);
+ const row=([k,l,who])=>{const lim=slaH(k)*H,d=all.filter(x=>x.k===k&&x.done),run=all.filter(x=>x.k===k&&!x.done&&x.ms>lim).length,ok=d.filter(x=>x.ms<=lim).length,avg=d.length?d.reduce((a,x)=>a+x.ms,0)/d.length:0,pct=d.length?Math.round(ok/d.length*100):null;
+  return `<tr><td><b>${l}</b><br><span class="note">Owner: ${who}</span></td><td><input name="sla_${k}" type="number" min="0.5" step="0.5" value="${slaH(k)}" ${edit?'':'disabled'} aria-label="SLA hours for ${l}" style="width:90px"> h</td><td>${d.length?dur(avg):'—'}</td><td>${pct==null?'—':`<span class="b ${pct>=90?'s-Completed':pct>=70?'s-InReview':'s-NeedInfo'}">${pct}%</span>`}</td><td>${d.length-ok}</td><td>${run?`<span class="tag">${run}</span>`:'0'}</td></tr>`};
+ return `<div class="box"><h3>SLA by step</h3><p class="note" style="margin:0 0 10px">Set the target hours for each step, then Save. Finished steps count toward Avg. and Within SLA; "Over SLA now" counts requests still sitting in that step past the target. The first step also sets the unclaimed alert on Telegram and the red rows in the queue.</p>
+ <form id="slaf"><div class="scroll"><table class="stack"><thead><tr><th>Step</th><th>SLA</th><th>Avg. time</th><th>Within SLA</th><th>Breached</th><th>Over SLA now</th></tr></thead><tbody>${STEPS.map(row).join('')}</tbody></table></div>${edit?'<div class="row" style="margin-top:10px"><button class="btn p">Save SLA</button></div>':''}</form></div>`}
 function vReports(){
  const sub=S.req.filter(r=>r.firstSubmit),done=sub.filter(r=>r.status==='Completed'),closed=sub.filter(r=>CLOSED.includes(r.status));
  const avg=done.length?done.reduce((s,r)=>s+r.closedAt-r.firstSubmit,0)/done.length:0;
@@ -390,6 +403,7 @@ function vReports(){
  <div class="kpi"><div><span class="note">Avg. Submitted → Completed</span><b>${dur(avg)}</b></div><div><span class="note">Avg. Need Info rounds per request</span><b>${ni}</b></div><div><span class="note">Rejection rate (of closed)</span><b>${rej}%</b></div><div><span class="note">Open now</span><b>${sub.filter(r=>!CLOSED.includes(r.status)).length}</b></div></div>
  <div class="det" style="grid-template-columns:repeat(auto-fit,minmax(280px,1fr))"><div class="box"><h3>By status</h3>${bars(Object.fromEntries(ST.slice(1).map(s=>[s,sub.filter(r=>r.status===s).length])))}</div>
  <div class="box"><h3>By Sales</h3>${bars(by(r=>user(r.salesId).name,sub))}</div><div class="box"><h3>By Ops owner</h3>${bars(by(r=>r.assignee&&user(r.assignee).name,sub))}</div></div>
+ ${vSla(sub)}
  <button class="btn" data-a="exportReq">Export request list (XLSX/CSV)</button>`}
 
 function vTg(){
@@ -505,8 +519,9 @@ document.addEventListener('submit',e=>{e.preventDefault();const f=e.target;
  if(f.id==='mf'){if(mcb){const r=mcb();if(r!==false)mclose()}return}
  if(f.id==='cf'){const v=ctext.value.trim();if(!v)return;const r=S.req.find(x=>x.id===sel);S.cmts.push({id:uid(),rid:r.id,by:me.id,text:v,t:Date.now()});log('Comment',r.code,v.slice(0,80));const to=me.id===r.salesId?r.assignee:r.salesId;if(to)notify(to,`New comment on ${r.code} from ${me.name}`,r.id);render();return}
  if(f.dataset.lk){const k=f.dataset.lk,v=f.v.value.trim();if(v&&!S.lk[k].includes(v)){S.lk[k].push(v);log('Lookup added','',`${k}: ${v}`)}render();return}
+ if(f.id==='slaf'){const ch=[];for(const[k,l,,key]of STEPS){const v=+f.elements['sla_'+k].value;if(!(v>0)){toast('SLA must be above 0');return}if(v!==slaH(k))ch.push(`${l}: ${slaH(k)}h → ${v}h`);S.set[key]=v}if(ch.length)log('SLA changed','',ch.join('; '));render();toast(ch.length?'SLA saved':'No changes');return}
  if(f.id==='ckf'){const v=f.v.value.trim();if(v){S.lk.check.push({t:v,r:true});log('Checklist config','',`Added: ${v}`)}render();return}
- if(f.id==='sf'){const s=S.set;s.token=stoken.value;s.sla=Math.max(1,+ssla.value||4);s.chatOps=sops.value;s.chatAudit=saud.value;s.email=semail.checked;s.down=sdown.checked;s.tgAct=stgact.checked;for(const k in EV)for(const g of['ops','audit'])s.ev[k][g]=f.elements[`ev_${k}_${g}`].checked;log('Settings changed','','Telegram / SLA / email');render();toast('Settings saved')}});
+ if(f.id==='sf'){const s=S.set;s.token=stoken.value;s.sla=+ssla.value>0?+ssla.value:4;s.chatOps=sops.value;s.chatAudit=saud.value;s.email=semail.checked;s.down=sdown.checked;s.tgAct=stgact.checked;for(const k in EV)for(const g of['ops','audit'])s.ev[k][g]=f.elements[`ev_${k}_${g}`].checked;log('Settings changed','','Telegram / SLA / email');render();toast('Settings saved')}});
 document.addEventListener('keydown',e=>{lastAct=Date.now();if(e.key==='Escape')mclose();if(e.key==='Enter'&&e.target.matches('tr.click'))A.open(e.target.dataset.v)});
 document.addEventListener('dragover',e=>{const d=e.target.closest&&e.target.closest('#drop');if(d){e.preventDefault();d.classList.add('on')}});
 document.addEventListener('dragleave',e=>{const d=e.target.closest&&e.target.closest('#drop');if(d)d.classList.remove('on')});
