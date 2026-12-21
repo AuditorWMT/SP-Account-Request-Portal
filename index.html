@@ -134,7 +134,7 @@ textarea{min-height:90px;width:100%}
 
 <script>
 {
-const LS='spportal.v6',H=3600e3,BIG=20000;
+const LS='spportal.v7',H=3600e3,BIG=20000;
 const ST=['Draft','Submitted','In Review','Need Info','Completed','Rejected','Cancelled'];
 const CLOSED=['Completed','Rejected','Cancelled'];
 const cls=s=>s.replace(' ','');
@@ -148,6 +148,7 @@ const FIELDS=[
 {k:'type',l:'Request type',t:'sel',o:'types',r:1},
 {k:'salesName',l:'Sales name',t:'text',r:1},
 {k:'salesEmail',l:'Sales email',t:'email',r:1},
+{k:'mtEmail',l:'MT login email',t:'email',r:1,h:'Email used to sign in to the MT system'},
 {k:'bd',l:'CM in charge',t:'sel',o:'bds',r:1},
 {k:'capital',l:'Capital (USD)',t:'dec',r:1},
 {k:'country',l:'Country',t:'sel',o:'countries',r:1},
@@ -163,13 +164,14 @@ function validate(d){const e={},s=v=>String(v??'').trim();
  if(!s(d.type))e.type='Required';
  const n=s(d.salesName).length;if(n<2||n>100)e.salesName='2–100 characters';
  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s(d.salesEmail)))e.salesEmail='Invalid email format';
+ if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s(d.mtEmail)))e.mtEmail='Enter the email that signs in to the MT system';
  for(const k of['bd','country'])if(!s(d[k]))e[k]='Required';
  if(!/^\d+(\.\d{1,2})?$/.test(s(d.capital))||!(+d.capital>0))e.capital='Amount above 0, max 2 decimals';
  if(s(d.note).length>1000)e.note='Max 1,000 characters';
- if(!(d.files||[]).length){if(+d.capital>=BIG)e.files='Attach the approval for accounts of 20,000 USD or more';else if(S.lk.docTypes.includes(d.type))e.files='Attachment required for this request type'}
+ if(!(d.files||[]).length){if(+d.capital>BIG)e.files='Attach the approval for accounts above 20,000 USD';else if(S.lk.docTypes.includes(d.type))e.files='Attachment required for this request type'}
  return e}
 
-function needAtt(d,r){return +d.capital>=BIG||S.lk.docTypes.includes(d.type)||!!(r&&r.status==='Need Info'&&r.needFields.includes('files'))}
+function needAtt(d,r){return +d.capital>BIG||S.lk.docTypes.includes(d.type)||!!(r&&r.status==='Need Info'&&r.needFields.includes('files'))}
 function user(id){return S.users.find(u=>u.id===id)||{name:'—'}}
 function log(act,code,detail,t){S.audit.unshift({id:uid(),t:t||Date.now(),u:me?me.name:'System',role:me?me.role:'system',ip:me?me.ip:'—',act,code:code||'',detail:detail||''})}
 function notify(uidTo,text,rid,t){S.notifs.unshift({id:uid(),to:uidTo,text,rid,t:t||Date.now(),read:false})}
@@ -196,7 +198,7 @@ function trans(r,to,note,t,extra){t=t||Date.now();const from=r.status;
 
 function seed(){
  const now=Date.now();
- S={ver:6,users:[
+ S={ver:7,users:[
  {id:'s1',name:'Nguyen Van An',email:'an.nguyen@company.com',role:'sales',active:true,ip:'10.1.2.21'},
  {id:'s2',name:'Tran Thi Bich',email:'bich.tran@company.com',role:'sales',active:true,ip:'10.1.2.34'},
  {id:'s3',name:'Hoang Gia Bao',email:'bao.hoang@company.com',role:'sales',active:false,ip:'10.1.2.40'},
@@ -212,7 +214,7 @@ function seed(){
  set:{sla:4,email:true,down:false,tgAct:true,token:'123456:SAMPLE-BOT-TOKEN',chatOps:'-1001111111111',chatAudit:'-1002222222222',ev:Object.fromEntries(Object.keys(EV).map(k=>[k,{ops:true,audit:k!=='sla'}]))},
  req:[],hist:[],cmts:[],checks:{},audit:[],tg:[],notifs:[]};
  const base={note:'',files:[]};
- const mk=(sid,h,d)=>{const t=now-h*H;const u=user(sid);const r={id:uid(),code:nextCode(t),salesId:sid,status:'Draft',assignee:null,createdAt:t,updatedAt:t,needFields:[],needNote:'',salesName:u.name,salesEmail:u.email,...base,files:[],...d};S.req.push(r);me=u;log('Create request',r.code,'Draft',t);return r};
+ const mk=(sid,h,d)=>{const t=now-h*H;const u=user(sid);const r={id:uid(),code:nextCode(t),salesId:sid,status:'Draft',assignee:null,createdAt:t,updatedAt:t,needFields:[],needNote:'',salesName:u.name,salesEmail:u.email,mtEmail:u.email.replace('@company.com','.mt@company.com'),...base,files:[],...d};S.req.push(r);me=u;log('Create request',r.code,'Draft',t);return r};
  const as=id=>me=user(id);
  let r;
  r=mk('s1',74,{type:'Add fund account',bd:'Tran Quoc Hung',capital:'5000',country:'Vietnam'});
@@ -240,7 +242,7 @@ function seed(){
  S.audit.sort((a,b)=>b.t-a.t);S.tg.sort((a,b)=>b.t-a.t);S.notifs.sort((a,b)=>b.t-a.t);me=null;S.me=null}
 
 function save(){try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
-function load(){try{const v=JSON.parse(localStorage.getItem(LS));return v&&v.ver===6?v:null}catch(e){return null}}
+function load(){try{const v=JSON.parse(localStorage.getItem(LS));return v&&v.ver===7?v:null}catch(e){return null}}
 
 function toast(m){const t=document.getElementById('toast');t.textContent=m;t.style.display='block';clearTimeout(t._t);t._t=setTimeout(()=>t.style.display='none',3200)}
 let mcb=null;
@@ -320,7 +322,8 @@ function fieldInput(f,d,lock,err){
  else inp=`<input id="${id}" name="${f.k}" ${f.t==='email'?'type="email"':f.t==='num'||f.t==='dec'?'inputmode="decimal"':''} value="${esc(v)}" ${dis}>`;
  const r=ed.req,flag=r&&r.status==='Need Info'&&r.needFields.includes(f.k);
  const fh=f.k==='files'?` id="fwrap_files" ${needAtt(d,r)?'':'hidden'}`:'';
- if(f.k==='files')inp=`<span class="note">Required for 20,000 USD or more: attach the approval to open an account of this size.</span>`+inp;
+ if(f.h)inp+=`<span class="note">${f.h}</span>`;
+ if(f.k==='files')inp=`<span class="note">Required above 20,000 USD: attach the approval to open an account of this size.</span>`+inp;
  return `<div class="f ${f.t==='area'||f.t==='file'?'w':''} ${err?'bad':''} ${flag?'flag':''}"${fh}><label for="${id}">${f.l}${f.r||f.k==='files'?' *':''}</label>${inp}${err?`<span class="err">${err}</span>`:''}${flag?'<span class="tag">Flagged by Ops — please fix</span>':''}</div>`}
 
 function vForm(){
@@ -472,7 +475,7 @@ const A={
  readall(){S.notifs.forEach(n=>n.to===me.id&&(n.read=true));render()},
  opennote(id){const n=S.notifs.find(x=>x.id===id);n.read=true;A.open(n.rid)},
  retry(id){const m=S.tg.find(x=>x.id===id);if(S.set.down){m.tries+=3;toast('Still failing — Telegram unreachable');}else{m.ok=true;m.tries++;toast('Resent')}log('Telegram resend',m.code,m.ok?'Delivered':'Failed');render()},
- exportReq(){const l=S.req.filter(vis);showExport('Requests',csv([['Code','Status','Type','Sales name','Sales email','CM','Capital (USD)','Country','Owner','Created','Submitted','Closed','Need Info rounds'],...l.map(r=>[r.code,r.status,r.type,r.salesName,r.salesEmail,r.bd,r.capital,r.country,r.assignee?user(r.assignee).name:'',fmt(r.createdAt),fmt(r.firstSubmit),fmt(r.closedAt),needCount(r)])]))},
+ exportReq(){const l=S.req.filter(vis);showExport('Requests',csv([['Code','Status','Type','Sales name','Sales email','MT login email','CM','Capital (USD)','Country','Owner','Created','Submitted','Closed','Need Info rounds'],...l.map(r=>[r.code,r.status,r.type,r.salesName,r.salesEmail,r.mtEmail||'',r.bd,r.capital,r.country,r.assignee?user(r.assignee).name:'',fmt(r.createdAt),fmt(r.firstSubmit),fmt(r.closedAt),needCount(r)])]))},
  exportAudit(){showExport('Audit log',csv([['Time (GMT+7)','User','Role','IP','Action','Request','Detail'],...S.audit.map(a=>[fmt(a.t),a.u,a.role,a.ip,a.act,a.code,a.detail])]))},
  copyexp(){navigator.clipboard.writeText(document.getElementById('exp').value).then(()=>toast('Copied'),()=>{exp.select();toast('Press Ctrl/Cmd + C to copy')})},
  adduser(){modal('Add user',`<div class="f"><label for="un">Full name *</label><input id="un" required></div><div class="f"><label for="ue">Company email *</label><input id="ue" type="email" required></div><div class="f"><label for="ur">Role</label><select id="ur">${opt([['sales','Sales'],['ops','Ops'],['audit','Audit'],['admin','Admin']],'sales')}</select></div><p class="note">The user gets a temporary password and must change it at first sign-in.</p>`,'Create',()=>{if(!un.value.trim()||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(ue.value)){toast('Name and a valid email are required');return false}const u={id:uid(),name:un.value.trim(),email:ue.value.trim(),role:ur.value,active:true,ip:'10.1.5.'+Math.floor(Math.random()*200)};S.users.push(u);log('Create user','',`${u.name} · ${u.role}`);render()})},
@@ -510,7 +513,7 @@ document.addEventListener('dragleave',e=>{const d=e.target.closest&&e.target.clo
 document.addEventListener('drop',e=>{const d=e.target.closest&&e.target.closest('#drop');if(d){e.preventDefault();addFiles(e.dataTransfer.files)}});
 setInterval(()=>{if(me&&Date.now()-lastAct>30*60e3){A.logout();toast('Signed out after 30 minutes of inactivity')}},60e3);
 
-const start=d=>{S=(d&&d.S&&d.S.ver===6)?d.S:(load()||(seed(),S));if(d&&d.view){view=d.view;sel=d.sel}me=S.me?user(S.me):null;if(me&&!view)view=NAV[me.role][0][0];render()};
+const start=d=>{S=(d&&d.S&&d.S.ver===7)?d.S:(load()||(seed(),S));if(d&&d.view){view=d.view;sel=d.sel}me=S.me?user(S.me):null;if(me&&!view)view=NAV[me.role][0][0];render()};
 window.claude?.hot?.snapshot?.(()=>({S,view,sel}));
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
 }
