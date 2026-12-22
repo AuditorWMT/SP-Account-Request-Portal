@@ -135,7 +135,7 @@ textarea{min-height:90px;width:100%}
 
 <script>
 {
-const LS='spportal.v10',H=3600e3,BIG=20000;
+const LS='spportal.v11',H=3600e3,BIG=20000;
 const ST=['Draft','Submitted','In Review','Need Info','Completed','Rejected','Cancelled'];
 const CLOSED=['Completed','Rejected','Cancelled'];
 const cls=s=>s.replace(' ','');
@@ -199,7 +199,7 @@ function trans(r,to,note,t,extra){t=t||Date.now();const from=r.status;
 
 function seed(){
  const now=Date.now();
- S={ver:10,users:[
+ S={ver:11,users:[
  {id:'s1',name:'Nguyen Van An',email:'an.nguyen@company.com',role:'sales',active:true,ip:'10.1.2.21'},
  {id:'s2',name:'Tran Thi Bich',email:'bich.tran@company.com',role:'sales',active:true,ip:'10.1.2.34'},
  {id:'s3',name:'Hoang Gia Bao',email:'bao.hoang@company.com',role:'sales',active:false,ip:'10.1.2.40'},
@@ -207,10 +207,10 @@ function seed(){
  {id:'o2',name:'Pham Quoc Minh',email:'minh.pham@company.com',role:'ops',active:true,ip:'10.1.3.12'},
  {id:'a1',name:'Do Thu Ha',email:'ha.do@company.com',role:'audit',active:true,ip:'10.1.4.5'},
  {id:'ad',name:'Vu Duc Anh',email:'anh.vu@company.com',role:'admin',active:true,ip:'10.1.9.2'}],
- lk:{types:['Add fund account','Top up fund account','Other'],docTypes:[],
+ lk:{types:['Add SP account','Top up SP account','Other'],docTypes:[],
  countries:['Vietnam','United Arab Emirates','Egypt','Philippines','Indonesia','Turkey','Canada','Brazil','Mexico','Other'],
  servers:['MT5-Live01','MT5-Live02','MT5-Live03'],bds:['Tran Quoc Hung','Nguyen Minh Chau','Karim Nasser','Maria Santos'],
- reasons:['Sales info does not match staff list','CM has not confirmed','Capital amount not approved','Duplicate fund account','Other'],
+ reasons:['Sales info does not match staff list','CM has not confirmed','Capital amount not approved','Duplicate SP account','Other'],
  check:[{t:'Sales name and email match the staff list',r:true},{t:'Sales belongs to the selected CM',r:true},{t:'CM confirmed the request',r:true},{t:'Capital amount approved',r:true},{t:'No duplicate open request for this Sales',r:true},{t:'Funds transferred / balance checked',r:false}]},
  set:{sla:4,email:true,down:false,tgAct:true,token:'123456:SAMPLE-BOT-TOKEN',chatOps:'-1001111111111',chatAudit:'-1002222222222',ev:Object.fromEntries(Object.keys(EV).map(k=>[k,{ops:true,audit:k!=='sla'}]))},
  req:[],hist:[],cmts:[],checks:{},audit:[],tg:[],notifs:[]};
@@ -218,38 +218,38 @@ function seed(){
  const mk=(sid,h,d)=>{const t=now-h*H;const u=user(sid);const r={id:uid(),code:nextCode(t),salesId:sid,status:'Draft',assignee:null,createdAt:t,updatedAt:t,needFields:[],needNote:'',salesName:u.name,salesEmail:u.email,mtEmail:u.email.replace('@company.com','.mt@company.com'),...base,files:[],...d};S.req.push(r);me=u;log('Create request',r.code,'Draft',t);return r};
  const as=id=>me=user(id);
  let r;
- r=mk('s1',74,{type:'Add fund account',bd:'Tran Quoc Hung',capital:'5000',country:'Vietnam'});
+ r=mk('s1',74,{type:'Add SP account',bd:'Tran Quoc Hung',capital:'5000',country:'Vietnam'});
  trans(r,'Submitted','',now-73*H);as('o1');trans(r,'In Review','',now-72*H,{assignee:'o1'});S.checks[r.id]=[1,1,1,1,1,0].map(Boolean);
- trans(r,'Completed','Fund account 7001842 on MT5-Live01',now-70*H,{result:{login:'7001842',server:'MT5-Live01',amt:'5000',date:ymd(now-70*H),note:'Account is live and funded.'}});
- r=mk('s1',30,{type:'Top up fund account',bd:'Tran Quoc Hung',capital:'3000.555',country:'Vietnam',salesEmail:'an.nguyen@company'});
+ trans(r,'Completed','SP account 7001842 on MT5-Live01',now-70*H,{result:{login:'7001842',server:'MT5-Live01',amt:'5000',date:ymd(now-70*H),note:'Account is live and funded.'}});
+ r=mk('s1',30,{type:'Top up SP account',bd:'Tran Quoc Hung',capital:'3000.555',country:'Vietnam',salesEmail:'an.nguyen@company'});
  trans(r,'Submitted','',now-29*H);as('o2');trans(r,'In Review','',now-27*H,{assignee:'o2'});
  trans(r,'Need Info','Email is incomplete and capital has more than 2 decimals.',now-26*H,{needFields:['salesEmail','capital'],needNote:'Email is incomplete and capital has more than 2 decimals.'});
- r=mk('s1',7,{type:'Add fund account',bd:'Karim Nasser',capital:'10000',country:'Egypt'});
+ r=mk('s1',7,{type:'Add SP account',bd:'Karim Nasser',capital:'10000',country:'Egypt'});
  trans(r,'Submitted','',now-6.5*H);
- mk('s1',1,{type:'Top up fund account',bd:'',capital:'',country:'Philippines'});
- r=mk('s2',5,{type:'Top up fund account',bd:'Nguyen Minh Chau',capital:'20000',country:'Vietnam',files:[{n:'Approval_20000_USD.pdf',s:180e3}]});
+ mk('s1',1,{type:'Top up SP account',bd:'',capital:'',country:'Philippines'});
+ r=mk('s2',5,{type:'Top up SP account',bd:'Nguyen Minh Chau',capital:'20000',country:'Vietnam',files:[{n:'Approval_20000_USD.pdf',s:180e3}]});
  trans(r,'Submitted','',now-4.8*H);as('o1');trans(r,'In Review','',now-2*H,{assignee:'o1'});S.checks[r.id]=[1,1,0,0,0,0].map(Boolean);
- r=mk('s2',26,{type:'Add fund account',bd:'Maria Santos',capital:'2500',country:'Indonesia'});
+ r=mk('s2',26,{type:'Add SP account',bd:'Maria Santos',capital:'2500',country:'Indonesia'});
  trans(r,'Submitted','',now-25*H);as('o1');trans(r,'In Review','',now-24*H,{assignee:'o1'});
  trans(r,'Need Info','CM has not confirmed yet, please attach the CM approval.',now-23*H,{needFields:['files'],needNote:'CM has not confirmed yet, please attach the CM approval.'});
  as('s2');r.files.push({n:'CM_approval.pdf',s:210e3});trans(r,'Submitted','CM approval attached',now-0.8*H);
- r=mk('s2',50,{type:'Add fund account',bd:'Nguyen Minh Chau',capital:'5000',country:'Vietnam',dupReason:'Second account for a new market'});
+ r=mk('s2',50,{type:'Add SP account',bd:'Nguyen Minh Chau',capital:'5000',country:'Vietnam',dupReason:'Second account for a new market'});
  trans(r,'Submitted','',now-49*H);as('o2');trans(r,'In Review','',now-48*H,{assignee:'o2'});
- trans(r,'Rejected','Duplicate fund account · One fund account per Sales in Phase 1',now-47*H,{reject:{reason:'Duplicate fund account',note:'One fund account per Sales in Phase 1'}});
- r=mk('s1',40,{type:'Other',bd:'Karim Nasser',capital:'1000',country:'United Arab Emirates',note:'Move fund account to another CM'});
+ trans(r,'Rejected','Duplicate SP account · One SP account per Sales in Phase 1',now-47*H,{reject:{reason:'Duplicate SP account',note:'One SP account per Sales in Phase 1'}});
+ r=mk('s1',40,{type:'Other',bd:'Karim Nasser',capital:'1000',country:'United Arab Emirates',note:'Move SP account to another CM'});
  trans(r,'Submitted','',now-39*H);as('s1');trans(r,'Cancelled','No longer needed',now-38*H,{cancelReason:'No longer needed'});
  as('o1');S.cmts.push({id:uid(),rid:S.req[4].id,by:'o1',text:'Is the 20,000 USD top-up approved by the CM?',t:now-1.5*H});
  as('s2');S.cmts.push({id:uid(),rid:S.req[4].id,by:'s2',text:'Yes, CM approved it by email yesterday.',t:now-1.2*H});
- r=mk('s2',60,{type:'Top up fund account',bd:'Maria Santos',capital:'8000',country:'Indonesia'});
+ r=mk('s2',60,{type:'Top up SP account',bd:'Maria Santos',capital:'8000',country:'Indonesia'});
  trans(r,'Submitted','',now-59*H);as('o2');trans(r,'In Review','',now-58*H,{assignee:'o2'});S.checks[r.id]=[1,1,1,1,1,1].map(Boolean);
  trans(r,'Completed','Top-up on 7001907, MT5-Live02',now-55*H,{result:{login:'7001907',server:'MT5-Live02',amt:'8000',date:ymd(now-55*H),note:'Balance topped up.'}});
- for(const [sid,d,ty,cm,cap,lg,hrs] of [['s1',75,'Add fund account','Karim Nasser','3000','7001402',22],['s2',80,'Top up fund account','Maria Santos','7000','7001388',18],['s1',105,'Add fund account','Tran Quoc Hung','2500','7001301',35],['s2',110,'Add fund account','Nguyen Minh Chau','4500','7001296',28],['s1',135,'Top up fund account','Karim Nasser','6000','7001210',20],['s2',165,'Add fund account','Maria Santos','3500','7001150',40],['s1',40,'Add fund account','Tran Quoc Hung','6000','7001611',30],['s2',50,'Add fund account','Nguyen Minh Chau','4000','7001588',26],['s2',45,'Top up fund account','Maria Santos','5000','7001588',20]]){
+ for(const [sid,d,ty,cm,cap,lg,hrs] of [['s1',75,'Add SP account','Karim Nasser','3000','7001402',22],['s2',80,'Top up SP account','Maria Santos','7000','7001388',18],['s1',105,'Add SP account','Tran Quoc Hung','2500','7001301',35],['s2',110,'Add SP account','Nguyen Minh Chau','4500','7001296',28],['s1',135,'Top up SP account','Karim Nasser','6000','7001210',20],['s2',165,'Add SP account','Maria Santos','3500','7001150',40],['s1',40,'Add SP account','Tran Quoc Hung','6000','7001611',30],['s2',50,'Add SP account','Nguyen Minh Chau','4000','7001588',26],['s2',45,'Top up SP account','Maria Santos','5000','7001588',20]]){
   r=mk(sid,d*24,{type:ty,bd:cm,capital:cap,country:'Vietnam'});trans(r,'Submitted','',now-d*24*H+H);as('o1');trans(r,'In Review','',now-d*24*H+3*H,{assignee:'o1'});S.checks[r.id]=[1,1,1,1,1,1].map(Boolean);
   trans(r,'Completed',`MT5 ${lg} on MT5-Live01`,now-d*24*H+H+hrs*H,{result:{login:lg,server:'MT5-Live01',amt:cap,date:ymd(now-d*24*H+H+hrs*H),note:'Done.'}})}
  S.audit.sort((a,b)=>b.t-a.t);S.tg.sort((a,b)=>b.t-a.t);S.notifs.sort((a,b)=>b.t-a.t);me=null;S.me=null}
 
 function save(){try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
-function load(){try{const v=JSON.parse(localStorage.getItem(LS));return v&&v.ver===10?v:null}catch(e){return null}}
+function load(){try{const v=JSON.parse(localStorage.getItem(LS));return v&&v.ver===11?v:null}catch(e){return null}}
 
 function toast(m){const t=document.getElementById('toast');t.textContent=m;t.style.display='block';clearTimeout(t._t);t._t=setTimeout(()=>t.style.display='none',3200)}
 let mcb=null;
@@ -363,7 +363,7 @@ function vDetail(){
  const show=FIELDS.filter(f=>f.t!=='file');
  return `<div class="row" style="justify-content:space-between"><div><h2>${r.code}</h2><p class="sub">${badge(r.status)} · ${esc(r.type)} · by ${esc(user(r.salesId).name)} · Ops owner: ${esc(r.assignee?user(r.assignee).name:'none')}</p></div><div class="row">${act.join('')}</div></div>
  ${ni&&me.role==='sales'?`<div class="box r"><h3>Ops needs more information</h3><p style="margin:0 0 6px">${esc(r.needNote)}</p><span class="note">Fields: ${r.needFields.map(k=>FL[k]).join(', ')}</span></div>`:''}
- ${r.result?`<div class="box g"><h3>Done</h3><div class="kv" style="margin:0"><div><span>Fund account (MT5 login)</span>${esc(r.result.login)}</div><div><span>Server</span>${esc(r.result.server)}</div><div><span>Amount funded (USD)</span>${usd(r.result.amt)}</div><div><span>Created on</span>${esc(r.result.date)}</div></div><p style="margin:8px 0 0">${esc(r.result.note)}</p></div>`:''}
+ ${r.result?`<div class="box g"><h3>Done</h3><div class="kv" style="margin:0"><div><span>SP account (MT5 login)</span>${esc(r.result.login)}</div><div><span>Server</span>${esc(r.result.server)}</div><div><span>Amount funded (USD)</span>${usd(r.result.amt)}</div><div><span>Created on</span>${esc(r.result.date)}</div></div><p style="margin:8px 0 0">${esc(r.result.note)}</p></div>`:''}
  ${r.reject?`<div class="box r"><h3>Rejected: ${esc(r.reject.reason)}${r.reject.via?' <span class="note">(via Telegram)</span>':''}</h3>${esc(r.reject.note)}</div>`:''}
  ${r.cancelReason?`<div class="box"><h3>Cancelled by Sales</h3>${esc(r.cancelReason)}</div>`:''}
  ${r.dupReason?`<div class="box"><span class="tag">Duplicate request warning acknowledged</span><br>${esc(r.dupReason)}</div>`:''}
@@ -407,14 +407,14 @@ function readSteps(){const f=document.getElementById('slaf');if(!f)return null;c
 function monthly(){const today=ymd(Date.now()),end=(rTo||today).slice(0,7),mk=(y,m)=>`${y}-${String(m).padStart(2,'0')}`;let [y,m]=end.split('-').map(Number);const out=[];
  const start=rFrom?rFrom.slice(0,7):null;while(out.length<12){out.unshift(mk(y,m));if(start?mk(y,m)<=start:out.length>=6)break;m--;if(!m){m=12;y--}}
  const done=S.req.filter(r=>r.status==='Completed'&&r.closedAt&&(!rCm||r.bd===rCm)),amt=r=>+(r.result?.amt||r.capital)||0;
- return out.map(k=>{const l=done.filter(r=>ymd(r.closedAt).slice(0,7)===k);return{k,lbl:new Date(k+'-01T00:00:00Z').toLocaleString('en-GB',{month:'short',year:'2-digit',timeZone:'UTC'}),n:l.filter(r=>r.type==='Add fund account').length,usd:l.reduce((a,r)=>a+amt(r),0)}})}
+ return out.map(k=>{const l=done.filter(r=>ymd(r.closedAt).slice(0,7)===k);return{k,lbl:new Date(k+'-01T00:00:00Z').toLocaleString('en-GB',{month:'short',year:'2-digit',timeZone:'UTC'}),n:l.filter(r=>r.type==='Add SP account').length,usd:l.reduce((a,r)=>a+amt(r),0)}})}
 function colChart(d){const mx=Math.max(1,...d.map(x=>x.n));return `<div class="cols">${d.map(x=>`<div class="col" data-a="mdrill" data-v="n:${x.k}" tabindex="0" role="button" title="${x.lbl}: ${x.n} new accounts. Click to see who"><b>${x.n}</b><i style="height:${x.n/mx*140}px"></i><small>${x.lbl}</small></div>`).join('')}</div>`}
 function lineChart(d){const W=600,Hh=210,pl=10,pr=10,pt=26,pb=28,mx=Math.max(1,...d.map(x=>x.usd)),n=d.length,X=i=>pl+(n<2?(W-pl-pr)/2:i*(W-pl-pr)/(n-1)),Y=v=>pt+(Hh-pt-pb)*(1-v/mx),k=v=>v>=1e6?(v/1e6).toFixed(1).replace(/\.0$/,'')+'M':v>=1e3?(v/1e3).toFixed(1).replace(/\.0$/,'')+'k':String(v);
  const pts=d.map((x,i)=>`${X(i).toFixed(1)},${Y(x.usd).toFixed(1)}`).join(' ');
  return `<svg class="lc" viewBox="0 0 ${W} ${Hh}" role="img" aria-label="USD granted per month"><line x1="${pl}" x2="${W-pr}" y1="${Hh-pb}" y2="${Hh-pb}" stroke="currentColor" opacity=".2"/><polyline points="${pts}" fill="none" stroke="var(--teal)" stroke-width="2.5" stroke-linejoin="round"/>${d.map((x,i)=>`<g data-a="mdrill" data-v="u:${x.k}" tabindex="0" role="button"><title>${x.lbl}: ${usd(x.usd)} USD. Click to see who</title><rect class="hit" x="${X(i)-(W-pl-pr)/(2*Math.max(1,n-1))}" y="0" width="${(W-pl-pr)/Math.max(1,n-1)}" height="${Hh}"/><circle class="dot" cx="${X(i)}" cy="${Y(x.usd)}" r="4" fill="var(--teal)"></circle><text class="v" x="${X(i)}" y="${Y(x.usd)-10}" text-anchor="${i===0&&n>1?'start':i===n-1&&n>1?'end':'middle'}">${k(x.usd)}</text><text x="${X(i)}" y="${Hh-8}" text-anchor="${i===0&&n>1?'start':i===n-1&&n>1?'end':'middle'}">${x.lbl}</text></g>`).join('')}</svg>`}
 function vReports(){
  const sub=S.req.filter(r=>r.firstSubmit&&(!rCm||r.bd===rCm)&&(!rFrom||ymd(r.firstSubmit)>=rFrom)&&(!rTo||ymd(r.firstSubmit)<=rTo)),done=sub.filter(r=>r.status==='Completed'),closed=sub.filter(r=>CLOSED.includes(r.status));
- const amt=r=>+(r.result?.amt||r.capital)||0,nw=done.filter(r=>r.type==='Add fund account'),tu=done.filter(r=>r.type==='Top up fund account'),cms=[...new Set([...S.lk.bds,...S.req.map(r=>r.bd).filter(Boolean)])];
+ const amt=r=>+(r.result?.amt||r.capital)||0,nw=done.filter(r=>r.type==='Add SP account'),tu=done.filter(r=>r.type==='Top up SP account'),cms=[...new Set([...S.lk.bds,...S.req.map(r=>r.bd).filter(Boolean)])];
  const avg=done.length?done.reduce((s,r)=>s+r.closedAt-r.firstSubmit,0)/done.length:0;
  const D=864e5,ms=d=>Date.parse(d+'T00:00:00Z'),dd=t=>new Date(t).toISOString().slice(0,10),today=ymd(Date.now());
  let cf=rFrom,ct=rTo||today,glbl='vs prior period';if(!rFrom&&!rTo){ct=today;cf=dd(ms(today)-29*D);glbl='last 30d vs prior 30d'}
@@ -428,7 +428,7 @@ function vReports(){
  const by=(f,list)=>list.reduce((o,r)=>{const k=f(r);if(k)o[k]=(o[k]||0)+1;return o},{});
  return `<h2>Reports</h2><p class="sub">Across ${sub.length} submitted requests${rCm?` for CM ${esc(rCm)}`:''}${rFrom||rTo?`, submitted ${rFrom?'from '+rFrom:''}${rFrom&&rTo?' ':''}${rTo?'to '+rTo:''}`:''}.</p>
  <div class="filters"><select id="rcm" aria-label="Filter by CM">${opt(cms,rCm,'All CMs')}</select><select id="rpre" aria-label="Time period">${opt([['today','Today'],['7d','Last 7 days'],['30d','Last 30 days'],['tm','This month'],['lm','Last month'],['ty','This year'],['custom','Custom dates']],rPre,'All time')}</select><input id="rfrom" type="date" value="${rFrom}" aria-label="Submitted from"><input id="rto" type="date" value="${rTo}" aria-label="Submitted to">${rCm||rFrom||rTo?'<button class="btn" data-a="rcmclear">Clear</button>':''}</div>
- <div class="kpi"><div><span class="note">New accounts granted</span><b>${nw.length}</b>${gr(cnt(cur,'Add fund account'),cnt(prev,'Add fund account'))}</div><div><span class="note">Accounts topped up</span><b>${tu.length}</b>${gr(cnt(cur,'Top up fund account'),cnt(prev,'Top up fund account'))}</div><div><span class="note">Avg. Submitted → Completed</span><b>${dur(avg)}</b>${gr(av(cur),av(prev),true)}</div><div><span class="note">Rejection rate (of closed)</span><b>${rej}%</b></div><div><span class="note">Open now</span><b>${sub.filter(r=>!CLOSED.includes(r.status)).length}</b></div></div>
+ <div class="kpi"><div><span class="note">New accounts granted</span><b>${nw.length}</b>${gr(cnt(cur,'Add SP account'),cnt(prev,'Add SP account'))}</div><div><span class="note">Accounts topped up</span><b>${tu.length}</b>${gr(cnt(cur,'Top up SP account'),cnt(prev,'Top up SP account'))}</div><div><span class="note">Avg. Submitted → Completed</span><b>${dur(avg)}</b>${gr(av(cur),av(prev),true)}</div><div><span class="note">Rejection rate (of closed)</span><b>${rej}%</b></div><div><span class="note">Open now</span><b>${sub.filter(r=>!CLOSED.includes(r.status)).length}</b></div></div>
  ${(()=>{const md=monthly();return `<div class="det" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr))"><div class="box"><h3 style="text-align:center">New accounts granted per month</h3>${colChart(md)}</div><div class="box"><h3 style="text-align:center">USD granted per month</h3>${lineChart(md)}</div></div>`})()}
  <div class="det" style="grid-template-columns:repeat(auto-fit,minmax(280px,1fr))"><div class="box"><h3>By status</h3>${bars(Object.fromEntries(ST.slice(1).map(s=>[s,sub.filter(r=>r.status===s).length])))}</div>
  <div class="box"><h3>By Sales</h3>${bars(by(r=>user(r.salesId).name,sub))}</div></div>
@@ -475,9 +475,9 @@ const A={
  fclear(){Object.assign(flt,{st:'',type:'',q:'',from:'',to:'',sales:'',asg:''});render()},
  tab(v){flt.tab=v;render()},
  tgtab(v){tgTab=v;render()},
- mdrill(v){const[kind,k]=v.split(':'),amt=r=>+(r.result?.amt||r.capital)||0;const l=S.req.filter(r=>r.status==='Completed'&&r.closedAt&&ymd(r.closedAt).slice(0,7)===k&&(!rCm||r.bd===rCm)&&(kind==='u'||r.type==='Add fund account')).sort((a,b)=>a.closedAt-b.closedAt);
+ mdrill(v){const[kind,k]=v.split(':'),amt=r=>+(r.result?.amt||r.capital)||0;const l=S.req.filter(r=>r.status==='Completed'&&r.closedAt&&ymd(r.closedAt).slice(0,7)===k&&(!rCm||r.bd===rCm)&&(kind==='u'||r.type==='Add SP account')).sort((a,b)=>a.closedAt-b.closedAt);
   const mon=new Date(k+'-01T00:00:00Z').toLocaleString('en-GB',{month:'long',year:'numeric',timeZone:'UTC'}),tot=l.reduce((a,r)=>a+amt(r),0);
-  modal(`${kind==='n'?'New accounts':'USD granted'} · ${esc(mon)}${rCm?' · '+esc(rCm):''}`,l.length?`<p class="note" style="margin:0 0 10px">${l.length} account${l.length>1?'s':''} · ${usd(tot)} USD. Click a row to open the request.</p><div class="scroll"><table class="stack"><thead><tr><th>Request</th><th>Sales</th><th>CM</th><th>Type</th><th>MT5 login</th><th>USD</th><th>Completed</th></tr></thead><tbody>${l.map(r=>`<tr class="click" data-a="mopen" data-v="${r.id}" tabindex="0"><td><b>${r.code}</b></td><td>${esc(r.salesName||user(r.salesId).name)}</td><td>${esc(r.bd)}</td><td>${r.type==='Add fund account'?'New':'Top-up'}</td><td>${esc(r.result?.login||'—')}</td><td>${usd(amt(r))}</td><td>${fmt(r.closedAt)}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">No completed accounts this month.</div>',null,null)},
+  modal(`${kind==='n'?'New accounts':'USD granted'} · ${esc(mon)}${rCm?' · '+esc(rCm):''}`,l.length?`<p class="note" style="margin:0 0 10px">${l.length} account${l.length>1?'s':''} · ${usd(tot)} USD. Click a row to open the request.</p><div class="scroll"><table class="stack"><thead><tr><th>Request</th><th>Sales</th><th>CM</th><th>Type</th><th>MT5 login</th><th>USD</th><th>Completed</th></tr></thead><tbody>${l.map(r=>`<tr class="click" data-a="mopen" data-v="${r.id}" tabindex="0"><td><b>${r.code}</b></td><td>${esc(r.salesName||user(r.salesId).name)}</td><td>${esc(r.bd)}</td><td>${r.type==='Add SP account'?'New':'Top-up'}</td><td>${esc(r.result?.login||'—')}</td><td>${usd(amt(r))}</td><td>${fmt(r.closedAt)}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">No completed accounts this month.</div>',null,null)},
  mopen(id){mclose();A.open(id)},
  rcmclear(){rCm='';rFrom='';rTo='';rPre='';render()},
  mclose(v,el,e){if(el.dataset.self&&e.target!==el)return;mclose()},
@@ -492,7 +492,7 @@ const A={
   const d=ed.data,r0=ed.req,ni=r0&&r0.status==='Need Info';
   ed.err=validate(d);
   if(Object.keys(ed.err).length){render();toast('Please fix the highlighted fields');document.querySelector('.bad')?.scrollIntoView({block:'center'});return}
-  const dups=S.req.filter(x=>x.id!==ed.id&&x.salesEmail===String(d.salesEmail).trim()&&x.type===d.type&&!['Draft','Rejected','Cancelled'].includes(x.status)&&(d.type==='Add fund account'||!CLOSED.includes(x.status)));
+  const dups=S.req.filter(x=>x.id!==ed.id&&x.salesEmail===String(d.salesEmail).trim()&&x.type===d.type&&!['Draft','Rejected','Cancelled'].includes(x.status)&&(d.type==='Add SP account'||!CLOSED.includes(x.status)));
   const body=`<p>${ni?'Resubmit':'Submit'} this request to Ops? Ops and Audit will be notified on Telegram.</p>${dups.length&&!ni?`<div class="box r"><b>${esc(d.salesEmail)} already has these ${esc(d.type)} requests:</b><br>${dups.map(x=>`${x.code} · ${x.status}`).join('<br>')}</div><div class="f"><label for="mdup">Reason to submit anyway *</label><textarea id="mdup" required></textarea></div>`:''}`;
   modal(ni?'Resubmit request':'Submit request',body,ni?'Resubmit':'Submit',()=>{
    const dr=document.getElementById('mdup');if(dr&&!dr.value.trim()){toast('Enter a reason');return false}
@@ -511,7 +511,7 @@ const A={
  check(i,el){const r=S.req.find(x=>x.id===sel);if(r.assignee!==me.id||r.status!=='In Review')return;(S.checks[r.id]=S.checks[r.id]||[])[+i]=el.checked;log('Checklist',r.code,`${S.lk.check[+i].t}: ${el.checked?'ticked':'unticked'}`);render()},
  needinfo(){const r=S.req.find(x=>x.id===sel);modal('Request more information',`<p class="note">Pick the missing or wrong fields. Sales will see them in red.</p><div class="ck">${FIELDS.map(f=>`<label><input type="checkbox" name="nf" value="${f.k}"><span>${f.l}</span></label>`).join('')}</div><div class="f" style="margin-top:10px"><label for="mn">Note for Sales *</label><textarea id="mn" required></textarea></div>`,'Send to Sales',()=>{const fs=[...document.querySelectorAll('[name=nf]:checked')].map(x=>x.value),n=document.getElementById('mn').value.trim();if(!fs.length||!n){toast('Pick at least one field and write a note');return false}trans(r,'Need Info',n,0,{needFields:fs,needNote:n});render()})},
  complete(){const r=S.req.find(x=>x.id===sel);if(!S.lk.check.every((c,i)=>!c.r||(S.checks[r.id]||[])[i])){toast('Checklist incomplete');return}
-  modal('Complete '+r.code,`<div class="f"><label for="ml">Fund account (MT5 login) *</label><input id="ml" inputmode="numeric" required></div><div class="f"><label for="ms">Server</label><select id="ms">${opt(S.lk.servers,r.server)}</select></div><div class="f"><label for="mp">Amount funded (USD)</label><input id="mp" inputmode="decimal" value="${esc(r.capital)}"></div><div class="f"><label for="md">Created on</label><input id="md" type="date" value="${ymd(Date.now())}"></div><div class="f"><label for="mno">Note for Sales</label><textarea id="mno"></textarea></div>`,'Mark Completed',()=>{const l=document.getElementById('ml').value.trim();if(!/^\d+$/.test(l)){toast('MT5 login is required (digits)');return false}
+  modal('Complete '+r.code,`<div class="f"><label for="ml">SP account (MT5 login) *</label><input id="ml" inputmode="numeric" required></div><div class="f"><label for="ms">Server</label><select id="ms">${opt(S.lk.servers,r.server)}</select></div><div class="f"><label for="mp">Amount funded (USD)</label><input id="mp" inputmode="decimal" value="${esc(r.capital)}"></div><div class="f"><label for="md">Created on</label><input id="md" type="date" value="${ymd(Date.now())}"></div><div class="f"><label for="mno">Note for Sales</label><textarea id="mno"></textarea></div>`,'Mark Completed',()=>{const l=document.getElementById('ml').value.trim();if(!/^\d+$/.test(l)){toast('MT5 login is required (digits)');return false}
   const res={login:l,server:ms.value,amt:mp.value.trim(),date:md.value,note:mno.value.trim()};trans(r,'Completed',`MT5 ${l} on ${res.server}`,0,{result:res});render()})},
  reject(){const r=S.req.find(x=>x.id===sel);modal('Reject '+r.code,`<div class="f"><label for="mrr">Reason *</label><select id="mrr">${opt(S.lk.reasons,'','Select…')}</select></div><div class="f"><label for="mrn">Note *</label><textarea id="mrn" required></textarea></div>`,'Reject',()=>{const a=mrr.value,n=mrn.value.trim();if(!a||!n){toast('Reason and note are required');return false}trans(r,'Rejected',`${a} · ${n}`,0,{reject:{reason:a,note:n}});render()},true)},
  reassign(){const r=S.req.find(x=>x.id===sel);modal('Reassign '+r.code,`<div class="f"><label for="mo">New Ops owner</label><select id="mo">${opt(S.users.filter(u=>u.role==='ops'&&u.active&&u.id!==r.assignee).map(u=>[u.id,u.name]))}</select></div>`,'Reassign',()=>{const o=r.assignee;r.assignee=mo.value;r.updatedAt=Date.now();log('Reassign',r.code,`${user(o).name} → ${user(r.assignee).name}`);notify(r.assignee,`${r.code} reassigned to you`,r.id);render();toast('Reassigned')})},
@@ -569,7 +569,7 @@ document.addEventListener('dragleave',e=>{const d=e.target.closest&&e.target.clo
 document.addEventListener('drop',e=>{const d=e.target.closest&&e.target.closest('#drop');if(d){e.preventDefault();addFiles(e.dataTransfer.files)}});
 setInterval(()=>{if(me&&Date.now()-lastAct>30*60e3){A.logout();toast('Signed out after 30 minutes of inactivity')}},60e3);
 
-const start=d=>{S=(d&&d.S&&d.S.ver===10)?d.S:(load()||(seed(),S));if(d&&d.view){view=d.view;sel=d.sel}me=S.me?user(S.me):null;if(me&&!view)view=NAV[me.role][0][0];render()};
+const start=d=>{S=(d&&d.S&&d.S.ver===11)?d.S:(load()||(seed(),S));if(d&&d.view){view=d.view;sel=d.sel}me=S.me?user(S.me):null;if(me&&!view)view=NAV[me.role][0][0];render()};
 window.claude?.hot?.snapshot?.(()=>({S,view,sel}));
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
 }
