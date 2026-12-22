@@ -116,6 +116,7 @@ textarea{min-height:90px;width:100%}
 .tgm.fail{border:1px solid var(--red)}
 .kb{display:grid;grid-template-columns:1fr 1fr;gap:4px;max-width:520px;margin-top:4px}.kb button{border:0;border-radius:8px;min-height:42px;background:light-dark(#d4e3ec,#1d3442);font-weight:600}.kb button:disabled{opacity:.5;cursor:not-allowed}.kb.done{grid-template-columns:1fr;text-align:center;font-size:12px;color:var(--mut);padding:6px;background:light-dark(#dde8ee,#16262f);border-radius:8px}
 .tgm .m{font-size:11px;color:var(--mut);margin-top:6px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.cols{display:flex;align-items:flex-end;gap:6px;height:190px;padding-top:6px}.col{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;font-size:12px}.col b{font-size:13px}.col i{display:block;width:70%;max-width:44px;background:var(--teal);border-radius:4px 4px 0 0;min-height:2px;margin-top:4px}.col small{color:var(--mut);margin-top:6px;white-space:nowrap}.lc{width:100%;height:auto;display:block}.lc text{font:12px Inter,sans-serif;fill:var(--mut)}.lc .v{fill:var(--ink);font-weight:600}
 .bars div{display:grid;grid-template-columns:130px minmax(0,1fr) 40px;gap:10px;align-items:center;padding:4px 0;font-size:14px}
 .bars i{display:block;height:14px;background:var(--teal);border-radius:3px}
 .kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:18px}
@@ -134,7 +135,7 @@ textarea{min-height:90px;width:100%}
 
 <script>
 {
-const LS='spportal.v9',H=3600e3,BIG=20000;
+const LS='spportal.v10',H=3600e3,BIG=20000;
 const ST=['Draft','Submitted','In Review','Need Info','Completed','Rejected','Cancelled'];
 const CLOSED=['Completed','Rejected','Cancelled'];
 const cls=s=>s.replace(' ','');
@@ -198,7 +199,7 @@ function trans(r,to,note,t,extra){t=t||Date.now();const from=r.status;
 
 function seed(){
  const now=Date.now();
- S={ver:9,users:[
+ S={ver:10,users:[
  {id:'s1',name:'Nguyen Van An',email:'an.nguyen@company.com',role:'sales',active:true,ip:'10.1.2.21'},
  {id:'s2',name:'Tran Thi Bich',email:'bich.tran@company.com',role:'sales',active:true,ip:'10.1.2.34'},
  {id:'s3',name:'Hoang Gia Bao',email:'bao.hoang@company.com',role:'sales',active:false,ip:'10.1.2.40'},
@@ -242,13 +243,13 @@ function seed(){
  r=mk('s2',60,{type:'Top up fund account',bd:'Maria Santos',capital:'8000',country:'Indonesia'});
  trans(r,'Submitted','',now-59*H);as('o2');trans(r,'In Review','',now-58*H,{assignee:'o2'});S.checks[r.id]=[1,1,1,1,1,1].map(Boolean);
  trans(r,'Completed','Top-up on 7001907, MT5-Live02',now-55*H,{result:{login:'7001907',server:'MT5-Live02',amt:'8000',date:ymd(now-55*H),note:'Balance topped up.'}});
- for(const [sid,d,ty,cm,cap,lg,hrs] of [['s1',40,'Add fund account','Tran Quoc Hung','6000','7001611',30],['s2',50,'Add fund account','Nguyen Minh Chau','4000','7001588',26],['s2',45,'Top up fund account','Maria Santos','5000','7001588',20]]){
+ for(const [sid,d,ty,cm,cap,lg,hrs] of [['s1',75,'Add fund account','Karim Nasser','3000','7001402',22],['s2',80,'Top up fund account','Maria Santos','7000','7001388',18],['s1',105,'Add fund account','Tran Quoc Hung','2500','7001301',35],['s2',110,'Add fund account','Nguyen Minh Chau','4500','7001296',28],['s1',135,'Top up fund account','Karim Nasser','6000','7001210',20],['s2',165,'Add fund account','Maria Santos','3500','7001150',40],['s1',40,'Add fund account','Tran Quoc Hung','6000','7001611',30],['s2',50,'Add fund account','Nguyen Minh Chau','4000','7001588',26],['s2',45,'Top up fund account','Maria Santos','5000','7001588',20]]){
   r=mk(sid,d*24,{type:ty,bd:cm,capital:cap,country:'Vietnam'});trans(r,'Submitted','',now-d*24*H+H);as('o1');trans(r,'In Review','',now-d*24*H+3*H,{assignee:'o1'});S.checks[r.id]=[1,1,1,1,1,1].map(Boolean);
   trans(r,'Completed',`MT5 ${lg} on MT5-Live01`,now-d*24*H+H+hrs*H,{result:{login:lg,server:'MT5-Live01',amt:cap,date:ymd(now-d*24*H+H+hrs*H),note:'Done.'}})}
  S.audit.sort((a,b)=>b.t-a.t);S.tg.sort((a,b)=>b.t-a.t);S.notifs.sort((a,b)=>b.t-a.t);me=null;S.me=null}
 
 function save(){try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
-function load(){try{const v=JSON.parse(localStorage.getItem(LS));return v&&v.ver===9?v:null}catch(e){return null}}
+function load(){try{const v=JSON.parse(localStorage.getItem(LS));return v&&v.ver===10?v:null}catch(e){return null}}
 
 function toast(m){const t=document.getElementById('toast');t.textContent=m;t.style.display='block';clearTimeout(t._t);t._t=setTimeout(()=>t.style.display='none',3200)}
 let mcb=null;
@@ -403,6 +404,14 @@ function readSteps(){const f=document.getElementById('slaf');if(!f)return null;c
  for(const st of steps()){const g=k=>f.elements[k+'_'+st.id]?.value;const h=+g('h');if(st.fx){if(!(h>0)){toast(`${st.n}: SLA must be above 0`);return null}out.push({...st,h});continue}const n=String(g('n')??'').trim(),fr=g('f'),to=g('to');
   if(!n){toast('Every step needs a name');return null}if(!(h>0)){toast(`${n}: SLA must be above 0`);return null}if(to===fr){toast(`${n}: start and end status must differ`);return null}
   out.push({id:st.id,n,f:fr,to,w:g('w'),h})}return out}
+function monthly(){const today=ymd(Date.now()),end=(rTo||today).slice(0,7),mk=(y,m)=>`${y}-${String(m).padStart(2,'0')}`;let [y,m]=end.split('-').map(Number);const out=[];
+ const start=rFrom?rFrom.slice(0,7):null;while(out.length<12){out.unshift(mk(y,m));if(start?mk(y,m)<=start:out.length>=6)break;m--;if(!m){m=12;y--}}
+ const done=S.req.filter(r=>r.status==='Completed'&&r.closedAt&&(!rCm||r.bd===rCm)),amt=r=>+(r.result?.amt||r.capital)||0;
+ return out.map(k=>{const l=done.filter(r=>ymd(r.closedAt).slice(0,7)===k);return{k,lbl:new Date(k+'-01T00:00:00Z').toLocaleString('en-GB',{month:'short',year:'2-digit',timeZone:'UTC'}),n:l.filter(r=>r.type==='Add fund account').length,usd:l.reduce((a,r)=>a+amt(r),0)}})}
+function colChart(d){const mx=Math.max(1,...d.map(x=>x.n));return `<div class="cols">${d.map(x=>`<div class="col" title="${x.lbl}: ${x.n} new accounts"><b>${x.n}</b><i style="height:${x.n/mx*140}px"></i><small>${x.lbl}</small></div>`).join('')}</div>`}
+function lineChart(d){const W=600,Hh=210,pl=10,pr=10,pt=26,pb=28,mx=Math.max(1,...d.map(x=>x.usd)),n=d.length,X=i=>pl+(n<2?(W-pl-pr)/2:i*(W-pl-pr)/(n-1)),Y=v=>pt+(Hh-pt-pb)*(1-v/mx),k=v=>v>=1e6?(v/1e6).toFixed(1).replace(/\.0$/,'')+'M':v>=1e3?(v/1e3).toFixed(1).replace(/\.0$/,'')+'k':String(v);
+ const pts=d.map((x,i)=>`${X(i).toFixed(1)},${Y(x.usd).toFixed(1)}`).join(' ');
+ return `<svg class="lc" viewBox="0 0 ${W} ${Hh}" role="img" aria-label="USD granted per month"><line x1="${pl}" x2="${W-pr}" y1="${Hh-pb}" y2="${Hh-pb}" stroke="currentColor" opacity=".2"/><polyline points="${pts}" fill="none" stroke="var(--teal)" stroke-width="2.5" stroke-linejoin="round"/>${d.map((x,i)=>`<circle cx="${X(i)}" cy="${Y(x.usd)}" r="4" fill="var(--teal)"><title>${x.lbl}: ${usd(x.usd)} USD</title></circle><text class="v" x="${X(i)}" y="${Y(x.usd)-10}" text-anchor="${i===0&&n>1?'start':i===n-1&&n>1?'end':'middle'}">${k(x.usd)}</text><text x="${X(i)}" y="${Hh-8}" text-anchor="${i===0&&n>1?'start':i===n-1&&n>1?'end':'middle'}">${x.lbl}</text>`).join('')}</svg>`}
 function vReports(){
  const sub=S.req.filter(r=>r.firstSubmit&&(!rCm||r.bd===rCm)&&(!rFrom||ymd(r.firstSubmit)>=rFrom)&&(!rTo||ymd(r.firstSubmit)<=rTo)),done=sub.filter(r=>r.status==='Completed'),closed=sub.filter(r=>CLOSED.includes(r.status));
  const amt=r=>+(r.result?.amt||r.capital)||0,nw=done.filter(r=>r.type==='Add fund account'),tu=done.filter(r=>r.type==='Top up fund account'),cms=[...new Set([...S.lk.bds,...S.req.map(r=>r.bd).filter(Boolean)])];
@@ -420,6 +429,7 @@ function vReports(){
  return `<h2>Reports</h2><p class="sub">Across ${sub.length} submitted requests${rCm?` for CM ${esc(rCm)}`:''}${rFrom||rTo?`, submitted ${rFrom?'from '+rFrom:''}${rFrom&&rTo?' ':''}${rTo?'to '+rTo:''}`:''}.</p>
  <div class="filters"><select id="rcm" aria-label="Filter by CM">${opt(cms,rCm,'All CMs')}</select><select id="rpre" aria-label="Time period">${opt([['today','Today'],['7d','Last 7 days'],['30d','Last 30 days'],['tm','This month'],['lm','Last month'],['ty','This year'],['custom','Custom dates']],rPre,'All time')}</select><input id="rfrom" type="date" value="${rFrom}" aria-label="Submitted from"><input id="rto" type="date" value="${rTo}" aria-label="Submitted to">${rCm||rFrom||rTo?'<button class="btn" data-a="rcmclear">Clear</button>':''}</div>
  <div class="kpi"><div><span class="note">New accounts granted</span><b>${nw.length}</b>${gr(cnt(cur,'Add fund account'),cnt(prev,'Add fund account'))}</div><div><span class="note">Accounts topped up</span><b>${tu.length}</b>${gr(cnt(cur,'Top up fund account'),cnt(prev,'Top up fund account'))}</div><div><span class="note">Avg. Submitted → Completed</span><b>${dur(avg)}</b>${gr(av(cur),av(prev),true)}</div><div><span class="note">Rejection rate (of closed)</span><b>${rej}%</b></div><div><span class="note">Open now</span><b>${sub.filter(r=>!CLOSED.includes(r.status)).length}</b></div></div>
+ ${(()=>{const md=monthly();return `<div class="det" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr))"><div class="box"><h3>New accounts granted per month</h3><p class="note" style="margin:0">Completed "Add fund account" requests, by month completed.</p>${colChart(md)}</div><div class="box"><h3>USD granted per month</h3><p class="note" style="margin:0 0 6px">Amount funded on completed new accounts and top-ups, by month completed.</p>${lineChart(md)}</div></div>`})()}
  <div class="det" style="grid-template-columns:repeat(auto-fit,minmax(280px,1fr))"><div class="box"><h3>By status</h3>${bars(Object.fromEntries(ST.slice(1).map(s=>[s,sub.filter(r=>r.status===s).length])))}</div>
  <div class="box"><h3>By Sales</h3>${bars(by(r=>user(r.salesId).name,sub))}</div></div>
  ${vSla(sub)}
@@ -555,7 +565,7 @@ document.addEventListener('dragleave',e=>{const d=e.target.closest&&e.target.clo
 document.addEventListener('drop',e=>{const d=e.target.closest&&e.target.closest('#drop');if(d){e.preventDefault();addFiles(e.dataTransfer.files)}});
 setInterval(()=>{if(me&&Date.now()-lastAct>30*60e3){A.logout();toast('Signed out after 30 minutes of inactivity')}},60e3);
 
-const start=d=>{S=(d&&d.S&&d.S.ver===9)?d.S:(load()||(seed(),S));if(d&&d.view){view=d.view;sel=d.sel}me=S.me?user(S.me):null;if(me&&!view)view=NAV[me.role][0][0];render()};
+const start=d=>{S=(d&&d.S&&d.S.ver===10)?d.S:(load()||(seed(),S));if(d&&d.view){view=d.view;sel=d.sel}me=S.me?user(S.me):null;if(me&&!view)view=NAV[me.role][0][0];render()};
 window.claude?.hot?.snapshot?.(()=>({S,view,sel}));
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
 }
