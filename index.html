@@ -159,7 +159,7 @@ const FL=Object.fromEntries(FIELDS.map(f=>[f.k,f.l]));
 const EV={new:'Request submitted',resubmit:'Resubmitted after Need Info',claim:'Ops claimed (In Review)',needinfo:'Ops requested info (Need Info)',completed:'Completed',rejected:'Rejected',cancelled:'Sales cancelled',sla:'Over SLA, unclaimed'};
 const EVT={new:'NEW',resubmit:'RESUBMITTED',claim:'IN REVIEW',needinfo:'NEED INFO',completed:'COMPLETED',rejected:'REJECTED',cancelled:'CANCELLED',sla:'SLA BREACH'};
 
-let S,me=null,view='',sel=null,ed=null,flt={st:'',type:'',q:'',from:'',to:'',tab:'',sales:'',asg:'',by:''},afl={u:'',a:'',q:'',from:'',to:''},tgTab='ops',rCm='',rFrom='',rTo='',rPre='',lastAct=Date.now();
+let S,me=null,view='',sel=null,ed=null,flt={st:'',type:'',q:'',from:'',to:'',tab:'',sales:'',asg:''},afl={u:'',a:'',q:'',from:'',to:''},tgTab='ops',rCm='',rFrom='',rTo='',rPre='',lastAct=Date.now();
 
 function validate(d){const e={},s=v=>String(v??'').trim();
  if(!s(d.type))e.type='Required';
@@ -169,6 +169,7 @@ function validate(d){const e={},s=v=>String(v??'').trim();
  for(const k of['bd','country'])if(!s(d[k]))e[k]='Required';
  if(!/^\d+(\.\d{1,2})?$/.test(s(d.capital))||!(+d.capital>0))e.capital='Amount above 0, max 2 decimals';
  if(s(d.note).length>1000)e.note='Max 1,000 characters';
+ if(me.role==='ops'&&!(ed&&ed.req)&&!s(d.onb))e.onb='Pick the Sales you are submitting for';
  if(!(d.files||[]).length){if(+d.capital>BIG)e.files='Attach the approval for accounts above 20,000 USD';else if(S.lk.docTypes.includes(d.type))e.files='Attachment required for this request type'}
  return e}
 
@@ -188,14 +189,15 @@ function tgSend(ev,r,text,t){for(const g of['ops','audit']){if(!S.set.ev[ev][g])
 
 function trans(r,to,note,t,extra){t=t||Date.now();const from=r.status;
  let ev=to==='Submitted'?(from==='Need Info'?'resubmit':'new'):to==='In Review'?'claim':to==='Need Info'?'needinfo':to.toLowerCase();
+ if(me.role==='ops'&&r.assignee&&r.assignee!==me.id&&['In Review','Need Info','Completed','Rejected'].includes(to)){log('Shift handover',r.code,`${user(r.assignee).name} → ${me.name}`,t);notify(r.assignee,`${r.code} continued by ${me.name}`,r.id,t);r.assignee=me.id}
  Object.assign(r,extra||{});r.status=to;r.updatedAt=t;
  if(to==='Submitted'){r.submittedAt=t;if(!r.firstSubmit)r.firstSubmit=t;r.resubmitted=from==='Need Info';r.slaSent=false}
  if(CLOSED.includes(to))r.closedAt=t;
  S.hist.push({rid:r.id,from,to,by:me.name,note:note||'',fields:to==='Need Info'?[...r.needFields]:[],t});
  log('Status change',r.code,`${from} → ${to}${note?' · '+note:''}`,t);
  tgSend(ev,r,tgText(r,ev,from,to,me.name,note,t),t);
- {const mail=S.set.email&&['Need Info','Completed','Rejected'].includes(to);for(const id of teamIds(r))if(id!==me.id)notify(id,`${r.code}: ${from} → ${to}${mail&&id===r.salesId?' (email sent)':''}`,r.id,t)}
- if(me.role==='sales'&&r.assignee&&to==='Submitted')notify(r.assignee,`${r.code} resubmitted by Sales`,r.id,t)}
+ if(me.id!==r.salesId){const mail=S.set.email&&['Need Info','Completed','Rejected'].includes(to);notify(r.salesId,`${r.code}: ${from} → ${to}${mail?' (email sent)':''}`,r.id,t)}
+ if(r.assignee&&r.assignee!==me.id&&to==='Submitted')notify(r.assignee,`${r.code} resubmitted by ${me.role==='sales'?'Sales':me.name+' for Sales'}`,r.id,t)}
 
 function seed(){
  const now=Date.now();
@@ -256,10 +258,8 @@ let mcb=null;
 function modal(title,body,ok,cb,danger){mcb=cb;document.getElementById('modal').innerHTML=`<div class="ov" data-a="mclose" data-self="1"><div class="mod" role="dialog" aria-modal="true"><h3>${title}</h3><form id="mf">${body}<div class="row" style="justify-content:flex-end;margin-top:10px"><button type="button" class="btn" data-a="mclose">${ok?'Cancel':'Close'}</button>${ok?`<button class="btn ${danger?'d':'p'}">${ok}</button>`:''}</div></form></div></div>`;const f=document.querySelector('#mf input,#mf select,#mf textarea');f&&f.focus()}
 function mclose(){document.getElementById('modal').innerHTML='';mcb=null}
 
-const team=u=>u&&u.team||'SP',shared=()=>S.set.shared!==false;
-const sameTeam=r=>me.role==='sales'&&(r.salesId===me.id||(shared()&&team(user(r.salesId))===team(me)));
-const teamIds=r=>S.users.filter(u=>u.role==='sales'&&u.active&&(u.id===r.salesId||(shared()&&team(u)===team(user(r.salesId))))).map(u=>u.id);
-const vis=r=>me.role==='sales'?sameTeam(r):true;
+const vis=r=>me.role==='sales'?r.salesId===me.id:true;
+const opsShared=()=>S.set.opsShared!==false,canOps=r=>me.role==='ops'&&(r.assignee===me.id||opsShared());
 const badge=s=>`<span class="b s-${cls(s)}">${s}</span>`;
 const overSla=r=>r.status==='Submitted'&&!r.assignee&&Date.now()-r.submittedAt>S.set.sla*H;
 const needCount=r=>S.hist.filter(h=>h.rid===r.id&&h.to==='Need Info').length;
@@ -267,7 +267,7 @@ const needCount=r=>S.hist.filter(h=>h.rid===r.id&&h.to==='Need Info').length;
 function slaCheck(){if(!me)return;for(const r of S.req)if(overSla(r)&&!r.slaSent){r.slaSent=true;const t=Date.now();tgSend('sla',r,tgText(r,'sla','',r.status,'',`Waiting ${dur(t-r.submittedAt)} without an Ops owner`,t),t)}}
 
 const NAV={sales:[['dash','My requests'],['new','New request'],['notifs','Notifications']],
- ops:[['queue','Queue'],['reports','Reports'],['tg','Telegram'],['notifs','Notifications']],
+ ops:[['queue','Queue'],['new','New request for Sales'],['reports','Reports'],['tg','Telegram'],['notifs','Notifications']],
  audit:[['queue','All requests'],['audit','Audit log'],['reports','Reports'],['tg','Telegram']],
  admin:[['users','Users'],['lookups','Lookups & checklist'],['settings','Settings'],['tg','Telegram log'],['queue','All requests'],['audit','Audit log'],['reports','Reports']]};
 
@@ -295,12 +295,12 @@ function applyF(list){const q=flt.q.trim().toLowerCase();return list.filter(r=>(
 const opt=(arr,v,ph)=>(ph!==undefined?`<option value="">${ph}</option>`:'')+arr.map(o=>{const[val,l]=Array.isArray(o)?o:[o,o];return`<option value="${esc(val)}" ${val===v?'selected':''}>${esc(l)}</option>`}).join('');
 
 function vDash(){
- const mine=S.req.filter(r=>sameTeam(r)&&(!flt.by||r.salesId===me.id));
+ const mine=S.req.filter(r=>r.salesId===me.id);
  const list=applyF(mine).sort((a,b)=>(b.status==='Need Info')-(a.status==='Need Info')||b.updatedAt-a.updatedAt);
- return `<h2>${shared()?'Team requests':'My requests'}</h2><p class="sub">${shared()?`Everyone in the ${esc(team(me))} team sees and handles these, so the next shift can pick up where the last one stopped. `:''}Requests that need your input stay at the top.</p>${shared()?`<div class="tabs"><button class="${flt.by?'':'on'}" data-a="fby" data-v="">Whole team</button><button class="${flt.by?'on':''}" data-a="fby" data-v="me">Created by me</button></div>`:''}
+ return `<h2>My requests</h2><p class="sub">Requests that need your input stay at the top.</p>
  <div class="tiles">${ST.slice(0,6).map(s=>`<button class="tile ${flt.st===s?'on':''}" data-a="fst" data-v="${s}">${badge(s)}<b>${mine.filter(r=>r.status===s).length}</b></button>`).join('')}</div>
  ${filters(false)}
- ${rows(list,[['Request',r=>`<b>${r.code}</b>${r.status==='Need Info'?'<br><span class="tag">Needs your input</span>':''}`],...(shared()?[['Created by',r=>esc(user(r.salesId).name)]]:[]),['CM',r=>esc(r.bd)],['Capital (USD)',r=>usd(r.capital)],['Type',r=>esc(r.type)],['Status',r=>badge(r.status)],['Ops owner',r=>esc(r.assignee?user(r.assignee).name:'—')],['Created',r=>fmt(r.createdAt)],['Updated',r=>fmt(r.updatedAt)]])}`}
+ ${rows(list,[['Request',r=>`<b>${r.code}</b>${r.status==='Need Info'?'<br><span class="tag">Needs your input</span>':''}`],['CM',r=>esc(r.bd)],['Capital (USD)',r=>usd(r.capital)],['Type',r=>esc(r.type)],['Status',r=>badge(r.status)],['Ops owner',r=>esc(r.assignee?user(r.assignee).name:'—')],['Created',r=>fmt(r.createdAt)],['Updated',r=>fmt(r.updatedAt)]])}`}
 
 function filters(staff){return `<div class="filters">
  <input id="fq" type="search" placeholder="Search code, Sales, email, CM" value="${esc(flt.q)}" aria-label="Search">
@@ -336,35 +336,37 @@ function fieldInput(f,d,lock,err){
  return `<div class="f ${f.t==='area'||f.t==='file'?'w':''} ${err?'bad':''} ${flag?'flag':''}"${fh}><label for="${id}">${f.l}${f.r||f.k==='files'?' *':''}</label>${inp}${err?`<span class="err">${err}</span>`:''}${flag?'<span class="tag">Flagged by Ops — please fix</span>':''}</div>`}
 
 function vForm(){
- if(!ed)ed={id:null,req:null,data:{files:[],salesName:me.name,salesEmail:me.email},err:{}};
+ if(!ed)ed={id:null,req:null,data:me.role==='ops'?{files:[],onb:'',salesName:'',salesEmail:''}:{files:[],salesName:me.name,salesEmail:me.email},err:{}};
+ const forS=me.role==='ops'&&!ed.req,sl=S.users.filter(u=>u.role==='sales'&&u.active);
  const r=ed.req,ni=r&&r.status==='Need Info';
  const lock=k=>ni&&!r.needFields.includes(k);
- return `<h2>${r?(ni?'Fix and resubmit ':'Edit draft ')+r.code:'New SP account request'}</h2>
+ return `<h2>${r?(ni?'Fix and resubmit ':'Edit draft ')+r.code:forS?'New request for Sales':'New SP account request'}</h2>
  <p class="sub">${ni?'Only the fields Ops flagged can be changed.':'Fields marked * are required to submit. Code is generated as SP-YYYYMMDD-NNNN.'}</p>
  ${ni?`<div class="box r"><h3>Ops needs more information</h3>${esc(r.needNote)}</div>`:''}
- <form id="rf" class="form" novalidate>${FIELDS.map(f=>fieldInput(f,ed.data,lock(f.k),ed.err[f.k])).join('')}</form>
- <div class="row" style="margin-top:18px">${ni?'':'<button class="btn" data-a="saveDraft">Save draft</button>'}<button class="btn p" data-a="submit">${ni?'Resubmit':'Submit'}</button><button class="btn" data-a="nav" data-v="${r?'detail':'dash'}">Back</button></div>`}
+ <form id="rf" class="form" novalidate>${forS?`<div class="f w ${ed.err.onb?'bad':''}"><label for="ff_onb">On behalf of Sales *</label><select id="ff_onb" name="onb">${opt(sl.map(u=>[u.id,u.name+' · '+u.email]),ed.data.onb,'Select the Sales…')}</select><span class="note">You submit for this Sales while they are away. The request is theirs; you are recorded as the submitter, and another Ops must complete it.</span>${ed.err.onb?`<span class="err">${ed.err.onb}</span>`:''}</div>`:''}${FIELDS.map(f=>fieldInput(f,ed.data,lock(f.k),ed.err[f.k])).join('')}</form>
+ <div class="row" style="margin-top:18px">${ni||forS?'':'<button class="btn" data-a="saveDraft">Save draft</button>'}<button class="btn p" data-a="submit">${ni?'Resubmit':'Submit'}</button><button class="btn" data-a="nav" data-v="${r?'detail':me.role==='ops'?'queue':'dash'}">Back</button></div>`}
 
 function vDetail(){
  const r=S.req.find(x=>x.id===sel);
- if(!r||!vis(r))return `<h2>Not authorized</h2><p class="sub">You can only view requests from your team.</p>`;
- const ni=r.status==='Need Info',ops=me.role==='ops',mineOps=ops&&r.assignee===me.id,closed=CLOSED.includes(r.status);
+ if(!r||!vis(r))return `<h2>Not authorized</h2><p class="sub">You can only view requests you created.</p>`;
+ const ni=r.status==='Need Info',ops=me.role==='ops',mineOps=ops&&r.assignee===me.id,actOps=ops&&canOps(r),closed=CLOSED.includes(r.status),selfMade=ops&&r.createdBy===me.id;
  const chk=S.checks[r.id]||[],reqOk=S.lk.check.every((c,i)=>!c.r||chk[i]);
  let act=[];
- if(me.role==='sales'&&sameTeam(r)){
+ if(me.role==='sales'&&r.salesId===me.id){
   if(r.status==='Draft')act.push(`<button class="btn p" data-a="edit">Edit draft</button>`);
   if(ni)act.push(`<button class="btn p" data-a="edit">Fix &amp; resubmit</button>`);
   if(['Submitted','Need Info'].includes(r.status))act.push(`<button class="btn d" data-a="cancel">Cancel request</button>`);
   act.push(`<button class="btn" data-a="clone">Duplicate</button>`)}
  if(ops&&r.status==='Submitted')act.push(`<button class="btn p" data-a="claim">Claim</button>`);
- if(mineOps&&r.status==='In Review')act.push(`<button class="btn p" data-a="complete" ${reqOk?'':'disabled title="Tick every required checklist item first"'}>Complete</button><button class="btn" data-a="needinfo">Request info</button><button class="btn d" data-a="reject">Reject</button>`);
+ if(ops&&ni)act.push(`<button class="btn p" data-a="edit">Fix &amp; resubmit for Sales</button>`);
+ if(actOps&&r.status==='In Review')act.push(`<button class="btn p" data-a="complete" ${selfMade?'disabled title="You submitted this request for Sales, so another Ops must complete it"':reqOk?'':'disabled title="Tick every required checklist item first"'}>Complete</button><button class="btn" data-a="needinfo">Request info</button><button class="btn d" data-a="reject">Reject</button>`);
  if(ops&&!closed&&r.assignee&&(mineOps||r.status==='Submitted'))act.push(`<button class="btn" data-a="reassign">Reassign</button>`);
- if(ops&&!closed&&r.assignee&&r.assignee!==me.id&&r.status!=='Need Info')act.push(`<button class="btn" data-a="takeover">Take over</button>`);
+ if(ops&&!opsShared()&&!closed&&r.assignee&&r.assignee!==me.id&&r.status!=='Need Info')act.push(`<button class="btn" data-a="takeover">Take over</button>`);
  const hist=S.hist.filter(h=>h.rid===r.id).sort((a,b)=>a.t-b.t);
  const cm=S.cmts.filter(c=>c.rid===r.id).sort((a,b)=>a.t-b.t);
  const canCm=!closed&&['sales','ops'].includes(me.role);
  const show=FIELDS.filter(f=>f.t!=='file');
- return `<div class="row" style="justify-content:space-between"><div><h2>${r.code}</h2><p class="sub">${badge(r.status)} · ${esc(r.type)} · created by ${esc(user(r.salesId).name)} · Ops owner: ${esc(r.assignee?user(r.assignee).name:'none')}</p></div><div class="row">${act.join('')}</div></div>
+ return `<div class="row" style="justify-content:space-between"><div><h2>${r.code}</h2><p class="sub">${badge(r.status)} · ${esc(r.type)} · Sales: ${esc(user(r.salesId).name)}${r.createdBy&&r.createdBy!==r.salesId?` (submitted by ${esc(user(r.createdBy).name)} for Sales)`:''} · Ops owner: ${esc(r.assignee?user(r.assignee).name:'none')}</p></div><div class="row">${act.join('')}</div></div>
  ${ni&&me.role==='sales'?`<div class="box r"><h3>Ops needs more information</h3><p style="margin:0 0 6px">${esc(r.needNote)}</p><span class="note">Fields: ${r.needFields.map(k=>FL[k]).join(', ')}</span></div>`:''}
  ${r.result?`<div class="box g"><h3>Done</h3><div class="kv" style="margin:0"><div><span>SP account (MT5 login)</span>${esc(r.result.login)}</div><div><span>Server</span>${esc(r.result.server)}</div><div><span>Amount funded (USD)</span>${usd(r.result.amt)}</div><div><span>Created on</span>${esc(r.result.date)}</div></div><p style="margin:8px 0 0">${esc(r.result.note)}</p></div>`:''}
  ${r.reject?`<div class="box r"><h3>Rejected: ${esc(r.reject.reason)}${r.reject.via?' <span class="note">(via Telegram)</span>':''}</h3>${esc(r.reject.note)}</div>`:''}
@@ -376,7 +378,7 @@ function vDetail(){
  <div class="box"><h3>Conversation</h3>${cm.map(c=>`<div class="cm ${c.by===me.id?'me':''}"><b>${esc(user(c.by).name)}</b> <span class="note">${fmt(c.t)}</span><div>${esc(c.text)}</div></div>`).join('')||'<p class="note">No comments yet.</p>'}
  ${canCm?`<form id="cf"><textarea id="ctext" placeholder="Write a comment for ${me.role==='sales'?'Ops':'Sales'}…" maxlength="1000"></textarea><div class="row" style="margin-top:8px"><button class="btn p">Send comment</button></div></form>`:''}</div>
  </div><aside>
- ${['ops','audit','admin'].includes(me.role)?`<div class="box ck"><h3>Checklist</h3>${S.lk.check.map((c,i)=>`<label><input type="checkbox" data-a="check" data-v="${i}" ${chk[i]?'checked':''} ${mineOps&&r.status==='In Review'?'':'disabled'}><span>${esc(c.t)}${c.r?' *':''}</span></label>`).join('')}<p class="note">${mineOps&&r.status==='In Review'?(reqOk?'All required items ticked.':'Complete unlocks when every * item is ticked.'):'Only the Ops owner can tick while In Review.'}</p></div>`:''}
+ ${['ops','audit','admin'].includes(me.role)?`<div class="box ck"><h3>Checklist</h3>${S.lk.check.map((c,i)=>`<label><input type="checkbox" data-a="check" data-v="${i}" ${chk[i]?'checked':''} ${actOps&&r.status==='In Review'?'':'disabled'}><span>${esc(c.t)}${c.r?' *':''}</span></label>`).join('')}<p class="note">${actOps&&r.status==='In Review'?(selfMade?'You submitted this for Sales: another Ops must complete it.':reqOk?'All required items ticked.':'Complete unlocks when every * item is ticked.'):opsShared()?'Any Ops can tick while In Review.':'Only the Ops owner can tick while In Review.'}</p></div>`:''}
  <div class="box"><h3>Timeline</h3><ul class="tl">${hist.map(h=>`<li><b>${h.from} → ${h.to}</b><br><span class="note">${fmt(h.t)} · ${esc(h.by)}</span>${h.note?`<div>${esc(h.note)}</div>`:''}${h.fields.length?`<div class="note">Fields: ${h.fields.map(k=>FL[k]).join(', ')}</div>`:''}</li>`).join('')||'<li>Draft, not submitted yet</li>'}</ul></div>
  </aside></div>`}
 
@@ -447,7 +449,7 @@ function vReports(){
 
 function vTg(){
  const l=S.tg.filter(m=>m.g===tgTab),ad=me.role==='admin',seen=new Set();
- const kb=m=>{if(!m.btn||!m.ok||!S.set.tgAct||seen.has(m.rid))return'';seen.add(m.rid);const r=S.req.find(x=>x.id===m.rid);if(!r)return'';if(r.status!=='Submitted'||(r.assignee&&r.assignee!==me.id))return `<div class="kb done">Handled · ${r.status}${r.assignee?' · '+esc(user(r.assignee).name):''}</div>`;const c=me.role==='ops'?'':'disabled title="Only Ops with a linked Telegram account"';return `<div class="kb"><button data-a="tgaccept" data-v="${r.id}" ${c}>✅ Accept</button><button data-a="tgreject" data-v="${r.id}" ${c}>❌ Reject</button></div>`};
+ const kb=m=>{if(!m.btn||!m.ok||!S.set.tgAct||seen.has(m.rid))return'';seen.add(m.rid);const r=S.req.find(x=>x.id===m.rid);if(!r)return'';if(r.status!=='Submitted'||(r.assignee&&r.assignee!==me.id&&!opsShared()))return `<div class="kb done">Handled · ${r.status}${r.assignee?' · '+esc(user(r.assignee).name):''}</div>`;const c=me.role==='ops'?'':'disabled title="Only Ops with a linked Telegram account"';return `<div class="kb"><button data-a="tgaccept" data-v="${r.id}" ${c}>✅ Accept</button><button data-a="tgreject" data-v="${r.id}" ${c}>❌ Reject</button></div>`};
  return `<h2>Telegram ${ad?'log':'feed'}</h2><p class="sub">What the bot posts to each group. In the Ops group, new and resubmitted requests come with Accept / Reject buttons; the result is written back to the portal. Messages carry only code, Sales name, CM, capital, type, status and link — never email, phone or files.${S.set.down?' <b class="tag">Telegram outage simulation is ON.</b>':''}</p>
  <div class="tabs">${[['ops','Ops group'],['audit','Audit group']].map(([k,l])=>`<button class="${tgTab===k?'on':''}" data-a="tgtab" data-v="${k}">${l} (${S.tg.filter(m=>m.g===k).length})</button>`).join('')}</div>
  <div class="tgw">${l.slice(0,80).map(m=>`<div><div class="tgm ${m.ok?'':'fail'}">${esc(m.text)}<div class="m">${fmt(m.t)} · ${m.ok?'✓ delivered':`<b class="tag">Failed after ${m.tries} tries</b>`}${!m.ok&&ad?`<button class="btn" data-a="retry" data-v="${m.id}">Resend</button>`:''}</div></div>${kb(m)}</div>`).join('')||'<div class="empty">No messages.</div>'}</div>`}
@@ -469,7 +471,7 @@ function vSettings(){const s=S.set;
  <div class="box"><h3>Events</h3><div class="scroll"><table><thead><tr><th>Event</th><th>Ops group</th><th>Audit group</th></tr></thead><tbody>${Object.entries(EV).map(([k,l])=>`<tr><td>${l}</td><td><input type="checkbox" name="ev_${k}_ops" ${s.ev[k].ops?'checked':''} aria-label="${l} to Ops" style="width:20px;min-height:20px"></td><td><input type="checkbox" name="ev_${k}_audit" ${s.ev[k].audit?'checked':''} aria-label="${l} to Audit" style="width:20px;min-height:20px"></td></tr>`).join('')}</tbody></table></div></div>
  <label class="row" style="min-height:44px"><input type="checkbox" id="semail" ${s.email?'checked':''} style="width:20px;min-height:20px"> Email Sales on Need Info, Completed, Rejected</label>
  <label class="row" style="min-height:44px"><input type="checkbox" id="stgact" ${s.tgAct?'checked':''} style="width:20px;min-height:20px"> Ops can Accept / Reject new requests from Telegram buttons</label>
- <label class="row" style="min-height:44px"><input type="checkbox" id="sshared" ${s.shared!==false?'checked':''} style="width:20px;min-height:20px"> Shared view for the SP team: Sales see and handle every request from their team (shift handover)</label>
+ <label class="row" style="min-height:44px"><input type="checkbox" id="sopsh" ${s.opsShared!==false?'checked':''} style="width:20px;min-height:20px"> Shared handling for Ops: any Ops on shift can continue any ticket (checklist, Complete, Request info, Reject)</label>
  <label class="row" style="min-height:44px"><input type="checkbox" id="sdown" ${s.down?'checked':''} style="width:20px;min-height:20px"> Simulate Telegram outage (portal keeps working; failures go to the log)</label>
  <div class="row" style="margin-top:12px"><button class="btn p">Save settings</button></div></form>`}
 
@@ -486,7 +488,6 @@ const A={
  fclear(){Object.assign(flt,{st:'',type:'',q:'',from:'',to:'',sales:'',asg:''});render()},
  tab(v){flt.tab=v;render()},
  tgtab(v){tgTab=v;render()},
- fby(v){flt.by=v;render()},
  mdrill(v){const[kind,k]=v.split(':'),amt=r=>+(r.result?.amt||r.capital)||0;const l=S.req.filter(r=>r.status==='Completed'&&r.closedAt&&ymd(r.closedAt).slice(0,7)===k&&(!rCm||r.bd===rCm)&&(kind==='u'||r.type==='Add SP account')).sort((a,b)=>a.closedAt-b.closedAt);
   const mon=new Date(k+'-01T00:00:00Z').toLocaleString('en-GB',{month:'long',year:'numeric',timeZone:'UTC'}),tot=l.reduce((a,r)=>a+amt(r),0);
   modal(`${kind==='n'?'New accounts':'USD granted'} · ${esc(mon)}${rCm?' · '+esc(rCm):''}`,l.length?`<p class="note" style="margin:0 0 10px">${l.length} account${l.length>1?'s':''} · ${usd(tot)} USD. Click a row to open the request.</p><div class="scroll"><table class="stack"><thead><tr><th>Request</th><th>Sales</th><th>CM</th><th>Type</th><th>MT5 login</th><th>USD</th><th>Completed</th></tr></thead><tbody>${l.map(r=>`<tr class="click" data-a="mopen" data-v="${r.id}" tabindex="0"><td><b>${r.code}</b></td><td>${esc(r.salesName||user(r.salesId).name)}</td><td>${esc(r.bd)}</td><td>${r.type==='Add SP account'?'New':'Top-up'}</td><td>${esc(r.result?.login||'—')}</td><td>${usd(amt(r))}</td><td>${fmt(r.closedAt)}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">No completed accounts this month.</div>',null,null)},
@@ -509,29 +510,29 @@ const A={
   modal(ni?'Resubmit request':'Submit request',body,ni?'Resubmit':'Submit',()=>{
    const dr=document.getElementById('mdup');if(dr&&!dr.value.trim()){toast('Enter a reason');return false}
    let r=r0;
-   if(!r){const t=Date.now();r={id:uid(),code:nextCode(t),salesId:me.id,status:'Draft',assignee:null,createdAt:t,updatedAt:t,needFields:[],needNote:'',files:[]};S.req.push(r);log('Create request',r.code,'Draft')}else logDiff(r,d);
+   if(!r){const t=Date.now();r={id:uid(),code:nextCode(t),salesId:me.role==='ops'?d.onb:me.id,createdBy:me.id,status:'Draft',assignee:null,createdAt:t,updatedAt:t,needFields:[],needNote:'',files:[]};S.req.push(r);log('Create request',r.code,'Draft')}else logDiff(r,d);
    copyF(r,d);if(dr)r.dupReason=dr.value.trim();
    trans(r,'Submitted',ni?'Updated: '+r.needFields.map(k=>FL[k]).join(', '):'');
    if(ni){r.needFields=[];r.needNote=''}
    sel=r.id;view='detail';ed=null;render();toast(`${r.code} ${ni?'resubmitted':'submitted'} · Telegram sent`)})},
- cancel(){const r=S.req.find(x=>x.id===sel);modal('Cancel '+r.code,`<div class="f"><label for="mr">Reason *</label><textarea id="mr" required></textarea></div>`,'Cancel request',()=>{const v=document.getElementById('mr').value.trim();if(!v){toast('Reason is required');return false}if(!['Submitted','Need Info'].includes(r.status)||!sameTeam(r)){toast('Not allowed in this status');return}trans(r,'Cancelled',v,0,{cancelReason:v});render()},true)},
+ cancel(){const r=S.req.find(x=>x.id===sel);modal('Cancel '+r.code,`<div class="f"><label for="mr">Reason *</label><textarea id="mr" required></textarea></div>`,'Cancel request',()=>{const v=document.getElementById('mr').value.trim();if(!v){toast('Reason is required');return false}if(!['Submitted','Need Info'].includes(r.status)||r.salesId!==me.id){toast('Not allowed in this status');return}trans(r,'Cancelled',v,0,{cancelReason:v});render()},true)},
  clone(){const r=S.req.find(x=>x.id===sel);const d={};FIELDS.forEach(f=>d[f.k]=f.k==='files'?[]:r[f.k]);ed={id:null,req:null,data:d,err:{}};view='new';render();toast('Copied into a new draft (attachments not copied)')},
  claim(){const r=S.req.find(x=>x.id===sel);
   if(r.status!=='Submitted'){toast('Status changed — refresh');render();return}
-  if(r.assignee&&r.assignee!==me.id){toast(`Already claimed by ${user(r.assignee).name}`);return}
+  if(r.assignee&&r.assignee!==me.id&&!opsShared()){toast(`Already claimed by ${user(r.assignee).name}`);return}
   trans(r,'In Review','',0,{assignee:me.id,resubmitted:false});render();toast('Claimed · you are the owner')},
- check(i,el){const r=S.req.find(x=>x.id===sel);if(r.assignee!==me.id||r.status!=='In Review')return;(S.checks[r.id]=S.checks[r.id]||[])[+i]=el.checked;log('Checklist',r.code,`${S.lk.check[+i].t}: ${el.checked?'ticked':'unticked'}`);render()},
+ check(i,el){const r=S.req.find(x=>x.id===sel);if(!canOps(r)||r.status!=='In Review')return;(S.checks[r.id]=S.checks[r.id]||[])[+i]=el.checked;log('Checklist',r.code,`${S.lk.check[+i].t}: ${el.checked?'ticked':'unticked'}`);render()},
  needinfo(){const r=S.req.find(x=>x.id===sel);modal('Request more information',`<p class="note">Pick the missing or wrong fields. Sales will see them in red.</p><div class="ck">${FIELDS.map(f=>`<label><input type="checkbox" name="nf" value="${f.k}"><span>${f.l}</span></label>`).join('')}</div><div class="f" style="margin-top:10px"><label for="mn">Note for Sales *</label><textarea id="mn" required></textarea></div>`,'Send to Sales',()=>{const fs=[...document.querySelectorAll('[name=nf]:checked')].map(x=>x.value),n=document.getElementById('mn').value.trim();if(!fs.length||!n){toast('Pick at least one field and write a note');return false}trans(r,'Need Info',n,0,{needFields:fs,needNote:n});render()})},
- complete(){const r=S.req.find(x=>x.id===sel);if(!S.lk.check.every((c,i)=>!c.r||(S.checks[r.id]||[])[i])){toast('Checklist incomplete');return}
+ complete(){const r=S.req.find(x=>x.id===sel);if(r.createdBy===me.id){toast('You submitted this for Sales: another Ops must complete it');return}if(!S.lk.check.every((c,i)=>!c.r||(S.checks[r.id]||[])[i])){toast('Checklist incomplete');return}
   modal('Complete '+r.code,`<div class="f"><label for="ml">SP account (MT5 login) *</label><input id="ml" inputmode="numeric" required></div><div class="f"><label for="ms">Server</label><select id="ms">${opt(S.lk.servers,r.server)}</select></div><div class="f"><label for="mp">Amount funded (USD)</label><input id="mp" inputmode="decimal" value="${esc(r.capital)}"></div><div class="f"><label for="md">Created on</label><input id="md" type="date" value="${ymd(Date.now())}"></div><div class="f"><label for="mno">Note for Sales</label><textarea id="mno"></textarea></div>`,'Mark Completed',()=>{const l=document.getElementById('ml').value.trim();if(!/^\d+$/.test(l)){toast('MT5 login is required (digits)');return false}
   const res={login:l,server:ms.value,amt:mp.value.trim(),date:md.value,note:mno.value.trim()};trans(r,'Completed',`MT5 ${l} on ${res.server}`,0,{result:res});render()})},
  reject(){const r=S.req.find(x=>x.id===sel);modal('Reject '+r.code,`<div class="f"><label for="mrr">Reason *</label><select id="mrr">${opt(S.lk.reasons,'','Select…')}</select></div><div class="f"><label for="mrn">Note *</label><textarea id="mrn" required></textarea></div>`,'Reject',()=>{const a=mrr.value,n=mrn.value.trim();if(!a||!n){toast('Reason and note are required');return false}trans(r,'Rejected',`${a} · ${n}`,0,{reject:{reason:a,note:n}});render()},true)},
  takeover(){const r=S.req.find(x=>x.id===sel),o=r.assignee;modal('Take over '+r.code,`<p>${esc(user(o).name)} owns this request. Take it over so you can continue it (for example when they are off shift)? They will be notified and the change is logged.</p>`,'Take over',()=>{r.assignee=me.id;r.updatedAt=Date.now();log('Take over',r.code,`${user(o).name} → ${me.name}`);notify(o,`${r.code} taken over by ${me.name}`,r.id);render();toast('You now own '+r.code)})},
  reassign(){const r=S.req.find(x=>x.id===sel);modal('Reassign '+r.code,`<div class="f"><label for="mo">New Ops owner</label><select id="mo">${opt(S.users.filter(u=>u.role==='ops'&&u.active&&u.id!==r.assignee).map(u=>[u.id,u.name]))}</select></div>`,'Reassign',()=>{const o=r.assignee;r.assignee=mo.value;r.updatedAt=Date.now();log('Reassign',r.code,`${user(o).name} → ${user(r.assignee).name}`);notify(r.assignee,`${r.code} reassigned to you`,r.id);render();toast('Reassigned')})},
- tgaccept(rid){const r=S.req.find(x=>x.id===rid);if(r.status!=='Submitted'){toast('Already handled');render();return}if(r.assignee&&r.assignee!==me.id){toast(`Already claimed by ${user(r.assignee).name}`);return}
+ tgaccept(rid){const r=S.req.find(x=>x.id===rid);if(r.status!=='Submitted'){toast('Already handled');render();return}if(r.assignee&&r.assignee!==me.id&&!opsShared()){toast(`Already claimed by ${user(r.assignee).name}`);return}
   log('Telegram action',r.code,'Accept tapped in Ops group');trans(r,'In Review','Accepted via Telegram',0,{assignee:me.id,resubmitted:false});render();toast(`${r.code} accepted · finish the checklist on the portal`)},
  tgreject(rid){const r=S.req.find(x=>x.id===rid);modal('Bot: reject '+r.code,`<p class="note">The bot asks for a reason and a note, then writes Rejected back to the portal. Sales sees it on the request.</p><div class="f"><label for="mrr">Reason *</label><select id="mrr">${opt(S.lk.reasons,'','Select…')}</select></div><div class="f"><label for="mrn">Note *</label><textarea id="mrn" required></textarea></div>`,'Reject',()=>{const a=mrr.value,n=mrn.value.trim();if(!a||!n){toast('Reason and note are required');return false}
-  if(r.status!=='Submitted'||(r.assignee&&r.assignee!==me.id)){toast('Already handled by someone else');render();return}
+  if(r.status!=='Submitted'||(r.assignee&&r.assignee!==me.id&&!opsShared())){toast('Already handled by someone else');render();return}
   log('Telegram action',r.code,'Reject tapped in Ops group');trans(r,'Rejected',`${a} · ${n} (via Telegram)`,0,{assignee:me.id,reject:{reason:a,note:n,via:'Telegram'}});render();toast(`${r.code} rejected · result shown on the portal`)},true)},
  readall(){S.notifs.forEach(n=>n.to===me.id&&(n.read=true));render()},
  opennote(id){const n=S.notifs.find(x=>x.id===id);n.read=true;A.open(n.rid)},
@@ -558,6 +559,7 @@ document.addEventListener('click',e=>{lastAct=Date.now();const b=e.target.closes
 document.addEventListener('change',e=>{const t=e.target;
  if(t.dataset&&t.dataset.a&&t.type==='checkbox'){A[t.dataset.a](t.dataset.v,t);return}
  if(t.id==='ffile'){addFiles(t.files);return}
+ if(t.id==='ff_onb'){const u=user(t.value);ed.data.onb=t.value;ed.data.salesName=t.value?u.name:'';ed.data.salesEmail=t.value?u.email:'';delete ed.err.onb;render();return}
  if(t.dataset&&t.dataset.role){const u=user(t.dataset.role);log('Change role','',`${u.name}: ${u.role} → ${t.value}`);u.role=t.value;render();return}
  const fm={fst:'st',ftype:'type',fsales:'sales',fasg:'asg',ffrom:'from',fto:'to'};if(fm[t.id]){flt[fm[t.id]]=t.value;render();return}
  if(t.id==='rcm'){rCm=t.value;render();return}
@@ -571,11 +573,11 @@ document.addEventListener('input',e=>{const t=e.target;
  if(t.id==='fq'||t.id==='aq'){clearTimeout(t._d);const id=t.id,v=t.value;t._d=setTimeout(()=>{if(id==='fq')flt.q=v;else afl.q=v;render();const n=document.getElementById(id);n.focus();n.setSelectionRange(v.length,v.length)},250)}});
 document.addEventListener('submit',e=>{e.preventDefault();const f=e.target;
  if(f.id==='mf'){if(mcb){const r=mcb();if(r!==false)mclose()}return}
- if(f.id==='cf'){const v=ctext.value.trim();if(!v)return;const r=S.req.find(x=>x.id===sel);S.cmts.push({id:uid(),rid:r.id,by:me.id,text:v,t:Date.now()});log('Comment',r.code,v.slice(0,80));const tos=me.role==='sales'?[r.assignee]:teamIds(r);for(const to of tos)if(to&&to!==me.id)notify(to,`New comment on ${r.code} from ${me.name}`,r.id);render();return}
+ if(f.id==='cf'){const v=ctext.value.trim();if(!v)return;const r=S.req.find(x=>x.id===sel);S.cmts.push({id:uid(),rid:r.id,by:me.id,text:v,t:Date.now()});log('Comment',r.code,v.slice(0,80));const to=me.id===r.salesId?r.assignee:r.salesId;if(to)notify(to,`New comment on ${r.code} from ${me.name}`,r.id);render();return}
  if(f.dataset.lk){const k=f.dataset.lk,v=f.v.value.trim();if(v&&!S.lk[k].includes(v)){S.lk[k].push(v);log('Lookup added','',`${k}: ${v}`)}render();return}
  if(f.id==='slaf'){const nw=readSteps();if(!nw)return;const old=steps(),ch=[];for(const x of nw){const o=old.find(y=>y.id===x.id);if(o&&((o.n!==x.n||o.f!==x.f||o.to!==x.to||o.w!==x.w||o.h!==x.h)))ch.push(`${x.n}: ${o.f}→${o.to} ${o.h}h ⇒ ${x.f}→${x.to} ${x.h}h`)}S.set.steps2=nw;const hv=k=>nw.find(x=>x.id===k)?.h;S.set.sla=hv('claim')??S.set.sla;S.set.slaRev=hv('review');S.set.slaNi=hv('ni');S.set.slaTot=hv('total');if(ch.length)log('SLA changed','',ch.join('; '));render();toast(ch.length?'SLA saved':'No changes');return}
  if(f.id==='ckf'){const v=f.v.value.trim();if(v){S.lk.check.push({t:v,r:true});log('Checklist config','',`Added: ${v}`)}render();return}
- if(f.id==='sf'){const s=S.set;s.token=stoken.value;s.sla=+ssla.value>0?+ssla.value:4;s.chatOps=sops.value;s.chatAudit=saud.value;s.email=semail.checked;s.down=sdown.checked;s.tgAct=stgact.checked;s.shared=sshared.checked;for(const k in EV)for(const g of['ops','audit'])s.ev[k][g]=f.elements[`ev_${k}_${g}`].checked;log('Settings changed','','Telegram / SLA / email');render();toast('Settings saved')}});
+ if(f.id==='sf'){const s=S.set;s.token=stoken.value;s.sla=+ssla.value>0?+ssla.value:4;s.chatOps=sops.value;s.chatAudit=saud.value;s.email=semail.checked;s.down=sdown.checked;s.tgAct=stgact.checked;s.opsShared=sopsh.checked;for(const k in EV)for(const g of['ops','audit'])s.ev[k][g]=f.elements[`ev_${k}_${g}`].checked;log('Settings changed','','Telegram / SLA / email');render();toast('Settings saved')}});
 document.addEventListener('keydown',e=>{lastAct=Date.now();if(e.key==='Escape')mclose();if(e.key==='Enter'&&e.target.matches('tr.click'))(e.target.dataset.a==='mopen'?A.mopen:A.open)(e.target.dataset.v);if((e.key==='Enter'||e.key===' ')&&e.target.matches('[data-a=mdrill]')){e.preventDefault();A.mdrill(e.target.dataset.v)}});
 document.addEventListener('dragover',e=>{const d=e.target.closest&&e.target.closest('#drop');if(d){e.preventDefault();d.classList.add('on')}});
 document.addEventListener('dragleave',e=>{const d=e.target.closest&&e.target.closest('#drop');if(d)d.classList.remove('on')});
