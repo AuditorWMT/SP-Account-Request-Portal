@@ -177,7 +177,7 @@ function needAtt(d,r){return +d.capital>BIG||S.lk.docTypes.includes(d.type)||!!(
 function user(id){return S.users.find(u=>u.id===id)||{name:'—'}}
 function log(act,code,detail,t){S.audit.unshift({id:uid(),t:t||Date.now(),u:me?me.name:'System',role:me?me.role:'system',ip:me?me.ip:'—',act,code:code||'',detail:detail||''})}
 function notify(uidTo,text,rid,t){S.notifs.unshift({id:uid(),to:uidTo,text,rid,t:t||Date.now(),read:false})}
-function nextCode(t){const d=ymd(t).replace(/-/g,''),p=`SP-${d}-`;const n=S.req.filter(r=>r.code.startsWith(p)).length+1;return p+String(n).padStart(4,'0')}
+function nextCode(t){const d=ymd(t).replace(/-/g,''),p=`SP-${d}-`;const n=Math.max(0,...[...S.req.map(r=>r.code),...(S.delCodes||[])].filter(c=>c.startsWith(p)).map(c=>+c.slice(p.length)))+1;return p+String(n).padStart(4,'0')}
 
 function tgText(r,ev,from,to,by,note,t){
  let s=`[SP REQUEST] ${r.code} — ${EVT[ev]}\nSales: ${r.salesName||user(r.salesId).name}\nCM: ${r.bd} | Capital: ${usd(r.capital)} USD | Type: ${r.type}\n`;
@@ -344,7 +344,7 @@ function vForm(){
  <p class="sub">${ni?'Only the fields Ops flagged can be changed.':'Fields marked * are required to submit. Code is generated as SP-YYYYMMDD-NNNN.'}</p>
  ${ni?`<div class="box r"><h3>Ops needs more information</h3>${esc(r.needNote)}</div>`:''}
  <form id="rf" class="form" novalidate>${forS?`<div class="f w ${ed.err.onb?'bad':''}"><label for="ff_onb">On behalf of Sales *</label><select id="ff_onb" name="onb">${opt(sl.map(u=>[u.id,u.name+' · '+u.email]),ed.data.onb,'Select the Sales…')}</select><span class="note">You submit for this Sales while they are away. The request is theirs; you are recorded as the submitter, and another Ops must complete it.</span>${ed.err.onb?`<span class="err">${ed.err.onb}</span>`:''}</div>`:''}${FIELDS.map(f=>fieldInput(f,ed.data,lock(f.k),ed.err[f.k])).join('')}</form>
- <div class="row" style="margin-top:18px">${ni||forS?'':'<button class="btn" data-a="saveDraft">Save draft</button>'}<button class="btn p" data-a="submit">${ni?'Resubmit':'Submit'}</button><button class="btn" data-a="nav" data-v="${r?'detail':me.role==='ops'?'queue':'dash'}">Back</button></div>`}
+ <div class="row" style="margin-top:18px">${ni||forS?'':'<button class="btn" data-a="saveDraft">Save draft</button>'}<button class="btn p" data-a="submit">${ni?'Resubmit':'Submit'}</button>${r&&r.status==='Draft'&&me.role==='sales'?`<button class="btn d" data-a="deldraft" data-v="${r.id}">Delete draft</button>`:''}<button class="btn" data-a="nav" data-v="${r?'detail':me.role==='ops'?'queue':'dash'}">Back</button></div>`}
 
 function vDetail(){
  const r=S.req.find(x=>x.id===sel);
@@ -353,7 +353,7 @@ function vDetail(){
  const chk=S.checks[r.id]||[],reqOk=S.lk.check.every((c,i)=>!c.r||chk[i]);
  let act=[];
  if(me.role==='sales'&&r.salesId===me.id){
-  if(r.status==='Draft')act.push(`<button class="btn p" data-a="edit">Edit draft</button>`);
+  if(r.status==='Draft')act.push(`<button class="btn p" data-a="edit">Edit draft</button><button class="btn d" data-a="deldraft" data-v="${r.id}">Delete draft</button>`);
   if(ni)act.push(`<button class="btn p" data-a="edit">Fix &amp; resubmit</button>`);
   if(['Submitted','Need Info'].includes(r.status))act.push(`<button class="btn d" data-a="cancel">Cancel request</button>`);
   act.push(`<button class="btn" data-a="clone">Duplicate</button>`)}
@@ -515,6 +515,8 @@ const A={
    trans(r,'Submitted',ni?'Updated: '+r.needFields.map(k=>FL[k]).join(', '):'');
    if(ni){r.needFields=[];r.needNote=''}
    sel=r.id;view='detail';ed=null;render();toast(`${r.code} ${ni?'resubmitted':'submitted'} · Telegram sent`)})},
+ deldraft(id){const r=S.req.find(x=>x.id===id);if(!r||r.status!=='Draft'||me.role!=='sales'||r.salesId!==me.id){toast('Only your own drafts can be deleted');return}
+  modal('Delete draft '+r.code+'?',`<p>This draft has not been sent to Ops. Deleting it removes it for good; this cannot be undone.</p>`,'Delete draft',()=>{S.req=S.req.filter(x=>x.id!==id);S.hist=S.hist.filter(h=>h.rid!==id);S.cmts=S.cmts.filter(c=>c.rid!==id);delete S.checks[id];S.notifs=S.notifs.filter(n=>n.rid!==id);(S.delCodes=S.delCodes||[]).push(r.code);log('Delete draft',r.code,'Draft deleted by Sales');ed=null;sel=null;view='dash';render();toast(`Draft ${r.code} deleted`)},true)},
  cancel(){const r=S.req.find(x=>x.id===sel);modal('Cancel '+r.code,`<div class="f"><label for="mr">Reason *</label><textarea id="mr" required></textarea></div>`,'Cancel request',()=>{const v=document.getElementById('mr').value.trim();if(!v){toast('Reason is required');return false}if(!['Submitted','Need Info'].includes(r.status)||r.salesId!==me.id){toast('Not allowed in this status');return}trans(r,'Cancelled',v,0,{cancelReason:v});render()},true)},
  clone(){const r=S.req.find(x=>x.id===sel);const d={};FIELDS.forEach(f=>d[f.k]=f.k==='files'?[]:r[f.k]);ed={id:null,req:null,data:d,err:{}};view='new';render();toast('Copied into a new draft (attachments not copied)')},
  claim(){const r=S.req.find(x=>x.id===sel);
